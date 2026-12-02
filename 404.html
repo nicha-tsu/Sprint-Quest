@@ -282,7 +282,6 @@ ul.need{margin:4px 0;padding-left:1.2em}ul.need li{margin:4px 0}.skw{margin-bott
 .w4g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:6px 0}.w4opt{display:grid;grid-template-columns:1fr 1fr;gap:8px}.w4o{cursor:pointer}.w4o.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}.w4ex{margin:2px 0 8px}.w4ex summary{cursor:pointer;color:var(--accent);font-size:13.5px}@media(max-width:560px){.w4opt{grid-template-columns:1fr}}
 .w3in{width:100%;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);box-sizing:border-box;background:var(--card,#fff);color:inherit}.w3g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}.w3vis{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}.w3t td{vertical-align:top}.w3t textarea{min-width:130px}.w3vw table{margin:6px 0;font-size:13px}@media(max-width:640px){.w3g2{grid-template-columns:1fr}}
 .smg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:6px 0 10px}.smc{display:block;border:2px solid #2a9d8f;border-radius:12px;padding:8px 10px;background:var(--card,#fff);cursor:pointer;position:relative}.smc input{position:absolute;opacity:0;pointer-events:none}.smc.on{background:#e6f5f3;box-shadow:0 0 0 2px #2a9d8f inset;color:#1f2a44}.smc.smcr{border-color:#e07a5f}.smc.lk{opacity:.55;cursor:default}.smt{display:flex;justify-content:space-between;gap:6px;align-items:flex-start}.smcost{background:#2a9d8f;color:#fff;border-radius:999px;min-width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:none}.smcr .smcost{background:#e07a5f}.smv{font-size:13px;margin-top:2px}.smn{font-size:12px}.smbad{color:var(--bad,#d0453f)!important}.smbar{display:flex;flex-wrap:wrap;gap:14px;padding:8px 12px;border-radius:10px;background:var(--line,#eee);margin-bottom:8px;position:sticky;top:0;z-index:2}.smev{border:2px solid #e07a5f;background:#fdf1ee;border-radius:12px;padding:10px 12px;margin-bottom:8px;color:#1f2a44}.smevh{color:#c0533a;font-weight:700}
-.w3cf{position:fixed;inset:0;z-index:40;background:rgba(8,14,18,.55);display:flex;align-items:center;justify-content:center;padding:16px}.w3cfb{background:var(--surface,#fff);color:var(--ink,#1f2a44);border-radius:14px;padding:16px;max-width:480px;width:100%;max-height:85vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 </style>
 
 </head><body><div id="app"></div>
@@ -2015,7 +2014,7 @@ const w4A=x=>Array.isArray(x)?x:(x&&typeof x==="object")?Array.from({length:Math
 const w4Norm=d=>{if(d&&d.v===2){d.st=w4A(d.st);d.mo=w4A(d.mo);d.ac=w4A(d.ac)}return d};
 const w4Fmt=s=>/ในฐานะ/.test(s||"")&&/ต้องการ/.test(s||"")&&/เพื่อ/.test(s||"");
 const w4GWT=a=>(a?.g||"").trim().length>2&&(a?.w||"").trim().length>2&&(a?.t||"").trim().length>2;
-function w3Check(d){w4Norm(d);if(d&&d.v!==2&&typeof w3CheckV1==="function")return w3CheckV1(d);
+function w3CheckV2(d){w4Norm(d);if(d&&d.v!==2&&typeof w3CheckV1==="function")return w3CheckV1(d);
  const out=[],vis=d.vis||{},st=(d.st||[]).filter(x=>(x?.s||"").trim()),mo=d.mo||[],ac=d.ac||[];
  const nv=W4_VIS.filter(([k])=>(vis[k]||"").trim()).length;out.push([nv===7,`สถานี 1 · Vision ครบ ${nv}/7 ช่อง`]);
  const nf=st.filter(x=>w4Fmt(x.s)).length;out.push([st.length>=8&&nf===st.length,`สถานี 2 · User Story ${st.length} ใบ (ต้อง 8–10) · ครบรูปแบบ “ในฐานะ… ต้องการ… เพื่อ…” ${nf}/${st.length}`]);
@@ -2024,23 +2023,14 @@ function w3Check(d){w4Norm(d);if(d&&d.v!==2&&typeof w3CheckV1==="function")retur
  const idx=(d.st||[]).map((x,i)=>(x?.s||"").trim()?i:-1).filter(i=>i>=0),nm=idx.filter(i=>mo[i]).length,mu=idx.filter(i=>mo[i]==="M").length,nw=idx.filter(i=>mo[i]==="W").length,p=nm?Math.round(100*mu/nm):0;
  out.push([idx.length>0&&nm===idx.length&&p<=60&&nw>=1&&(d.cut||"").trim().length>5,nm?`สถานี 4 · จัดแล้ว ${nm}/${idx.length} ใบ · Must ${p}% ${p>60?"เกินราว 60% ให้ PO ตัดใหม่":"(ไม่เกินราว 60%)"} · ถูกตัด (Won't) ${nw} ใบ${(d.cut||"").trim().length>5?" · มีเหตุผลการตัด":" · ยังไม่เขียนเหตุผลการตัด"}`:"สถานี 4 · ยังไม่ได้จัด MoSCoW"]);
  return{out,a1:0}}
-const W3K=()=>"sq.w3draft."+(W3.pv?"pv.":"")+(AUTH.u?.uid||"x");
-function w3LocalGet(){try{return JSON.parse(localStorage.getItem(W3K())||"null")}catch(e){return null}}
-function w3LocalSet(c){try{localStorage.setItem(W3K(),JSON.stringify(c))}catch(e){}}
-function w3Flush(){try{return typeof W3!=="undefined"&&W3.flush?W3.flush():null}catch(e){return null}}
-function w3Leave(){w3Flush();if(W3.hist){W3.hist=false;try{history.back()}catch(e){}}W3.pv?openXtAdmin():openXt()}
-function w3Modal(html,btns){const o=document.createElement("div");o.className="w3cf";o.innerHTML=`<div class="w3cfb" role="alertdialog" aria-modal="true">${html}<div class="row" style="gap:8px;justify-content:flex-end;margin-top:12px">${btns.map((b,i)=>`<button class="${b[2]||""}" data-i="${i}">${b[0]}</button>`).join("")}</div></div>`;document.body.appendChild(o);o.querySelectorAll("[data-i]").forEach(x=>x.onclick=()=>{o.remove();const f=btns[+x.dataset.i][1];f&&f()});const p=o.querySelector(".pri");p&&p.focus();return o}
-function w3Alert(t,msg){w3Modal(`<h3 style="margin:0 0 6px">${t}</h3><p style="margin:0">${msg}</p>`,[["ตกลง",null,"pri"]])}
-function w3Receipt(at){const tm=new Date(at).toLocaleString("th-TH");w3Alert("✅ ระบบได้รับคำตอบแล้ว",`ใบงานทีม <b>${esc(W3.d?.team||"")}</b> ถึงอาจารย์เรียบร้อย<br>เวลาที่ระบบรับ: <b>${tm}</b><br><span class="muted" style="font-size:13px">แก้ไขแล้วกดส่งใหม่ได้จนกว่าอาจารย์จะปิดใบงาน</span>${W3.pv?`<div class="note warn" style="margin:8px 0 0;font-size:13px">โหมดทดลองของอาจารย์ · นี่คือข้อความที่นิสิตจะเห็นเมื่อระบบรับคำตอบจริง ไม่ได้บันทึกข้อมูล</div>`:""}`);const r=$("w3rcv");if(r){r.hidden=false;r.innerHTML=`✅ ระบบได้รับใบงานของทีมแล้ว · ${tm}`}toast("ระบบได้รับคำตอบแล้ว");w3LocalSet({...W3.d})}
-async function openW3(pv){const u=AUTH.u;W3.pv=!!(pv&&AUTH.teacher);let d={},op=W3.pv?true:null,gr=null;
+async function openW3V2(pv){const u=AUTH.u;W3.pv=!!(pv&&AUTH.teacher);let d={},op=W3.pv?true:null,gr=null;
  if(!W3.pv){if(!u||!AUTH.prof?.sid){toast("เข้าสู่ระบบและยืนยันรหัสนิสิตก่อน");return}
   try{d=(await DB.ref(`portfolio/${u.uid}/w3`).once("value")).val()||{};op=(await DB.ref("xt/open/w3").once("value")).val()}catch(e){}
   try{gr=(await DB.ref(`marks/${AUTH.prof.sid}/w3r`).once("value")).val()}catch(e){}
   if(op!==true&&!d.at&&!gr){toast("อาจารย์ยังไม่เปิดใบงานทีมบทที่ 3");return}}
- W3.restored=null;if(op===true&&!(d.at&&d.v!==2)){const L=w3LocalGet();if(L&&L.v===2&&(L.at||0)>(d.at||0)){const sub=d.sub||null;d={...L,sub};delete d.local;W3.restored=L.at}}
  w4Norm(d);if(d.at&&d.v!==2&&!d.sub)d={};
- W3.ro=!W3.pv&&(op!==true||(d.at&&d.v!==2));W3.d=d;W3.gr=gr;W3.sta=W3.sta||1;w3Render();if(!W3.ro&&!W3.hist){try{history.pushState({w3:1},"");W3.hist=true}catch(e){}}}
-function w3Render(){const d=W3.d||{},ro=W3.ro,dis=ro?" disabled":"",gr=W3.gr,v=x=>esc(x??"");
+ W3.ro=!W3.pv&&(op!==true||(d.at&&d.v!==2));W3.d=d;W3.gr=gr;W3.sta=W3.sta||1;w3Render()}
+function w3RenderV2(){const d=W3.d||{},ro=W3.ro,dis=ro?" disabled":"",gr=W3.gr,v=x=>esc(x??"");
  if(d.at&&d.v!==2){openSheet(`<div class="sh"><h2>🧩 Workshop บทที่ 3</h2><button onclick="openXt()">กลับ</button></div><p class="note warn">ทีมส่งใบงานแบบเดิมไว้แล้ว · ดูได้อย่างเดียว</p>${typeof w3ViewV1==="function"?w3ViewV1(d):""}`);return}
  const inp=(id,val,ph,w)=>`<input class="w3in" id="${id}" value="${v(val)}" placeholder="${v(ph||"")}"${w?` style="width:${w}"`:""}${dis}>`;
  const ta=(id,val,ph,r)=>`<textarea class="w3in" id="${id}" rows="${r||2}" placeholder="${v(ph||"")}"${dis}>${v(val)}</textarea>`;
@@ -2050,10 +2040,10 @@ function w3Render(){const d=W3.d||{},ro=W3.ro,dis=ro?" disabled":"",gr=W3.gr,v=x
  const ex=(t,body)=>`<details class="w4ex"><summary>👀 ดูตัวอย่าง CleanFit · ${t}</summary><div class="tbox" style="margin-top:4px;font-size:13.5px">${body}</div></details>`;
  const tip=t=>`<p class="muted" style="margin:0 0 6px;font-size:13px">${t}</p>`;
  const stRows=Array.from({length:W4_N},(_,i)=>`<tr><td><b>S${i+1}</b></td><td>${ta("w4s_"+i,st[i]?.s,i<8?"ในฐานะ… ฉันต้องการ… เพื่อ…":"(ไม่บังคับ)",2)}</td><td>${inp("w4g_"+i,st[i]?.g,"เช่น จัดการมื้อ","100%")}</td></tr>`).join("");
- openSheet(`<div class="sh"><h2>🧩 Workshop บทที่ 3 · 4 สถานี</h2><button onclick="w3Leave()">กลับ</button></div>
- ${`<div class="tbox" id="w3rcv" style="border-left:4px solid var(--ok,#2e9e5b);margin-bottom:8px;font-weight:600"${d.sub?"":" hidden"}>${d.sub?`✅ ระบบได้รับใบงานของทีมแล้ว · ${new Date(d.sub).toLocaleString("th-TH")}`:""}</div>`}${W3.restored?`<p class="note" style="margin:0 0 8px">♻️ กู้คืนคำตอบที่พิมพ์ค้างไว้ในเครื่องนี้ (${new Date(W3.restored).toLocaleString("th-TH")}) แล้ว${W3.pv?" (โหมดทดลอง)":" · ระบบกำลังบันทึกขึ้นเซิร์ฟเวอร์"}</p>`:""}${W3.pv?`<p class="note warn" style="margin:0 0 8px">โหมดทดลองของอาจารย์ · ไม่บันทึกข้อมูล</p>`:""}${ro?`<p class="note warn" style="margin:0 0 8px">อาจารย์ปิดใบงานแล้ว · ดูได้อย่างเดียว</p>`:""}${grBox}
+ openSheet(`<div class="sh"><h2>🧩 Workshop บทที่ 3 · 4 สถานี</h2><button onclick="${W3.pv?"openXtAdmin()":"openXt()"}">กลับ</button></div>
+ ${W3.pv?`<p class="note warn" style="margin:0 0 8px">โหมดทดลองของอาจารย์ · ไม่บันทึกข้อมูล</p>`:""}${ro?`<p class="note warn" style="margin:0 0 8px">อาจารย์ปิดใบงานแล้ว · ดูได้อย่างเดียว</p>`:""}${grBox}
  <div class="tbox" style="border-left:4px solid var(--accent);margin-bottom:8px;font-size:14px"><b>📊 คะแนนของงานนี้</b> เกณฑ์นำเสนอ 10 คะแนน แปลงเป็น <b>3 จาก 10 คะแนนของบทที่ 3</b> = <b>${w4Pct()}% ของคะแนนรายวิชา</b> (Active Learning ${(typeof V20!=="undefined"&&V20.W&&V20.W.al)||50}% แบ่งเป็น 12 บท บทละ ${Math.round(((typeof V20!=="undefined"&&V20.W&&+V20.W.al)||50)/12*100)/100}%) · สมาชิกทุกคนในทีมได้คะแนนเท่ากัน<div class="muted" style="font-size:13px">บทที่ 3 เต็ม 10: เกมทีม Scope Market 3 · เกม Scope Guard 3 · ใบงานทีม (Workshop นี้) 3 · Exit ticket 1</div></div>
- <p class="muted" style="margin-top:0">ทีม 3 คน · ลองดูตัวอย่าง CleanFit ในแต่ละสถานี แล้วทำกับโจทย์ของกลุ่ม · <b>ผู้จดบันทึกส่งคนเดียว</b> ใส่รหัสสมาชิกทุกคน · ระบบเก็บคำตอบไว้ในเครื่องทุกครั้งที่พิมพ์ และบันทึกร่างขึ้นระบบอัตโนมัติ หากหลุดจากหน้าจอ เปิดใบงานใหม่ คำตอบจะกลับมา</p>
+ <p class="muted" style="margin-top:0">ทีม 3 คน · ลองดูตัวอย่าง CleanFit ในแต่ละสถานี แล้วทำกับโจทย์ของกลุ่ม · <b>ผู้จดบันทึกส่งคนเดียว</b> ใส่รหัสสมาชิกทุกคน · ระบบบันทึกร่างให้อัตโนมัติ</p>
  <div class="w3g2"><label><span class="lbl">ชื่อทีม</span>${inp("w4team",d.team,"เช่น ทีม Beacon A")}</label><label><span class="lbl">รหัสนิสิตสมาชิกทุกคน (รวมตัวเอง)</span>${inp("w4mem",d.mem||(W3.pv?"":AUTH.prof?.sid||""),"6720210033 6720210034 …")}</label></div>
  <div class="w4g3"><label><span class="lbl">🖍️ Product Owner (ถือปากกาแดง ตัดสินสุดท้าย)</span>${inp("w4po",rl.po,"ชื่อ")}</label><label><span class="lbl">⏱️ Scrum Master (จับเวลา ตรวจ INVEST)</span>${inp("w4sm",rl.sm,"ชื่อ")}</label><label><span class="lbl">🛠️ Developer (ดูว่าทำได้จริง ช่วยเขียน AC)</span>${inp("w4dv",rl.dev,"ชื่อ")}</label></div>
  <h3 class="sgh">เลือกโจทย์ 1 ข้อ</h3>
@@ -2099,17 +2089,12 @@ function w3Render(){const d=W3.d||{},ro=W3.ro,dis=ro?" disabled":"",gr=W3.gr,v=x
   const idx=c.st.map((x,i)=>x.s?i:-1).filter(i=>i>=0),nm=idx.filter(i=>c.mo[i]).length,mu=idx.filter(i=>c.mo[i]==="M").length;$("w4mp").textContent=nm?`ตอนนี้ Must ${mu}/${nm} = ${Math.round(100*mu/nm)}%`:"";
   const ck=w3Check(c);$("w3chk").innerHTML=ck.out.map(([ok,t])=>`<div class="tbox" style="margin-bottom:4px;border-left:4px solid ${ok?"var(--ok,#2e9e5b)":"var(--warn,#d99a1e)"}">${ok?"✓":"•"} ${esc(t)}</div>`).join("");return c};
  const save=async(sub)=>{if(W3.pv||ro)return;const c=live();c.at=now();c.by=AUTH.prof?.sid||"";c.name=AUTH.prof?.name||AUTH.u?.displayName||"";c.sub=sub?now():(W3.d?.sub||null);
-  try{await DB.ref(`portfolio/${AUTH.u.uid}/w3`).set(c);W3.d=c;($("w3st")||{}).textContent=c.sub?`ส่งให้อาจารย์แล้ว ${new Date(c.sub).toLocaleString("th-TH")}${sub?"":" · บันทึกการแก้ไขล่าสุด "+new Date(c.at).toLocaleTimeString("th-TH")}`:`บันทึกร่างแล้ว ${new Date(c.at).toLocaleTimeString("th-TH")}`;return true}catch(e){($("w3st")||{}).textContent="บันทึกขึ้นระบบไม่ได้ ตรวจการเชื่อมต่ออินเทอร์เน็ต · คำตอบยังเก็บอยู่ในเครื่องนี้";return false}};
- const body=$("sheetBody");body.oninput=body.onchange=()=>{if(!$("w4mot")){body.oninput=body.onchange=null;return}const c=live();if(!ro){w3LocalSet({...c,at:now(),sub:W3.d?.sub||null,local:1});($("w3st")||{}).textContent=W3.pv?"เก็บคำตอบไว้ในเครื่องแล้ว (โหมดทดลอง ไม่ส่งขึ้นระบบ)":"เก็บคำตอบไว้ในเครื่องแล้ว · กำลังบันทึกขึ้นระบบ…"}clearTimeout(W3.tm);W3.tm=setTimeout(()=>save(false),1500)};live();
- W3.flush=()=>{if(ro||!$("w4mot"))return null;clearTimeout(W3.tm);const c=live();w3LocalSet({...c,at:now(),sub:W3.d?.sub||null,local:1});return save(false)};if(W3.restored){W3.restored=null;save(false)}
- $("bW3Send")&&($("bW3Send").onclick=()=>{const c=live();if(!c.team){toast("ใส่ชื่อทีมก่อนส่ง");return}if(!c.opt){toast("เลือกโจทย์ A หรือ B ก่อนส่ง");return}if(w3S(c.mem).length<2){toast("ใส่รหัสนิสิตของสมาชิกทุกคน อย่างน้อย 2 คน");return}
-  const miss=w3Check(c).out.filter(x=>!x[0]),nSt=c.st.filter(x=>x.s).length,nAc=c.ac.filter(w4GWT).length,nMo=c.st.filter((x,i)=>x.s&&c.mo[i]).length,prev=W3.d?.sub;
-  w3Modal(`<h3 style="margin:0 0 6px">ยืนยันการส่งใบงาน</h3><p style="margin:0 0 6px">ทีม <b>${esc(c.team)}</b> · ${esc(W4_OPT[c.opt]?.[0]||"")}<br><span style="font-size:13.5px">สมาชิก ${w3S(c.mem).map(esc).join(" · ")}</span></p><p style="margin:0 0 6px;font-size:13.5px">User Story ${nSt} ใบ · AC ครบ Given/When/Then ${nAc} ข้อ · จัด MoSCoW แล้ว ${nMo}/${nSt} ใบ</p>${miss.length?`<div class="note warn" style="font-size:13.5px;margin:0">ยังไม่ครบ ${miss.length} รายการ<br>${miss.map(x=>"• "+esc(x[1])).join("<br>")}</div>`:`<p class="muted" style="font-size:13.5px;margin:0">ตรวจทานครบทุกรายการแล้ว</p>`}${prev?`<p class="muted" style="font-size:13px;margin:6px 0 0">ฉบับนี้จะแทนฉบับที่ส่งเมื่อ ${new Date(prev).toLocaleString("th-TH")}</p>`:""}`,
-   [["กลับไปแก้ไข",null,"ghost"],[prev?"ยืนยันส่งฉบับแก้ไข":"ยืนยันส่ง",async()=>{clearTimeout(W3.tm);const b=$("bW3Send");if(W3.pv){W3.d={...c,at:now(),sub:now()};w3Receipt(W3.d.sub);if(b)b.textContent="ส่งฉบับแก้ไขให้อาจารย์";return}if(b){b.disabled=true;b.textContent="กำลังส่ง…"}
-    const ok=await save(true);let got=null;if(ok){try{got=(await DB.ref(`portfolio/${AUTH.u.uid}/w3/sub`).once("value")).val()}catch(e){}}
-    if(ok&&got&&got===W3.d?.sub){w3Receipt(got);live()}else w3Alert("❌ ระบบยังไม่ได้รับคำตอบ","ส่งไม่สำเร็จ ตรวจการเชื่อมต่ออินเทอร์เน็ต แล้วกดส่งอีกครั้ง<br><span class=\"muted\" style=\"font-size:13px\">คำตอบที่พิมพ์ไว้ยังเก็บอยู่ในเครื่องนี้ ไม่หาย</span>");
-    if(b&&$("bW3Send")===b){b.disabled=false;b.textContent=W3.d?.sub?"ส่งฉบับแก้ไขให้อาจารย์":"ส่งใบงานให้อาจารย์"}},"pri"]])})}
-function w3View(d){w4Norm(d);if(d.v!==2)return typeof w3ViewV1==="function"?w3ViewV1(d):"";const v=x=>esc(x||"–"),vis=d.vis||{},st=(d.st||[]),mo=d.mo||[];
+  try{await DB.ref(`portfolio/${AUTH.u.uid}/w3`).set(c);W3.d=c;$("w3st").textContent=c.sub?`ส่งให้อาจารย์แล้ว ${new Date(c.sub).toLocaleString("th-TH")}${sub?"":" · บันทึกการแก้ไขล่าสุด "+new Date(c.at).toLocaleTimeString("th-TH")}`:`บันทึกร่างแล้ว ${new Date(c.at).toLocaleTimeString("th-TH")}`;return true}catch(e){$("w3st").textContent="บันทึกไม่ได้ ตรวจการเชื่อมต่ออินเทอร์เน็ต";return false}};
+ const body=$("sheetBody");body.oninput=body.onchange=()=>{if(!$("w4mot")){body.oninput=body.onchange=null;return}live();clearTimeout(W3.tm);W3.tm=setTimeout(()=>save(false),1500)};live();
+ $("bW3Send")&&($("bW3Send").onclick=async()=>{const c=live();if(!c.team){toast("ใส่ชื่อทีมก่อนส่ง");return}if(!c.opt){toast("เลือกโจทย์ A หรือ B ก่อนส่ง");return}if(w3S(c.mem).length<2){toast("ใส่รหัสนิสิตของสมาชิกทุกคน อย่างน้อย 2 คน");return}
+  const ck=w3Check(c),miss=ck.out.filter(x=>!x[0]).length;if(miss&&W3.warned!==miss){W3.warned=miss;toast(`ยังมี ${miss} สถานีที่ไม่ครบ · กดส่งอีกครั้งเพื่อยืนยัน`);return}
+  clearTimeout(W3.tm);$("bW3Send").disabled=true;if(await save(true)){toast("ส่งใบงานให้อาจารย์แล้ว");$("bW3Send").textContent="ส่งฉบับแก้ไขให้อาจารย์";live()}$("bW3Send").disabled=false})}
+function w3ViewV2(d){w4Norm(d);if(d.v!==2)return typeof w3ViewV1==="function"?w3ViewV1(d):"";const v=x=>esc(x||"–"),vis=d.vis||{},st=(d.st||[]),mo=d.mo||[];
  const by=k=>st.map((x,i)=>x?.s&&mo[i]===k?"S"+(i+1):"").filter(Boolean).join(" ")||"–";
  return`<div class="w3vw"><p style="font-size:13px"><b>โจทย์</b> ${esc(W4_OPT[d.opt]?.[0]||"–")}${d.topic?` · ${esc(d.topic)}`:""} · <b>PO</b> ${v(d.roles?.po)} · <b>SM</b> ${v(d.roles?.sm)} · <b>Dev</b> ${v(d.roles?.dev)}</p>
  <p style="font-size:13px"><b>Vision</b> ${W4_VIS.map(([k,n])=>`<b class="muted">${n.split(" · ")[0]}</b> ${v(vis[k])}`).join(" · ")}</p>
@@ -2117,7 +2102,7 @@ function w3View(d){w4Norm(d);if(d.v!==2)return typeof w3ViewV1==="function"?w3Vi
  <p style="font-size:13px"><b>Golden Story</b> S${(+d.gold||0)+1} · ${v(d.gwhy)}</p>
  ${(d.ac||[]).filter(w4GWT).map((a,i)=>`<div class="tbox" style="margin:4px 0;font-size:13px"><b>AC ${i+1} · ${a.k==="f"?"กรณีผิดพลาด":"กรณีปกติ"}</b> ${v(a.n)}<br><b>Given</b> ${v(a.g)} · <b>When</b> ${v(a.w)} · <b>Then</b> ${v(a.t)}</div>`).join("")}
  <p style="font-size:13px"><b>Must</b> ${by("M")} · <b>Should</b> ${by("S")} · <b>Could</b> ${by("C")} · <b>Won't</b> ${by("W")}<br><b>เหตุผลการตัด</b> ${v(d.cut)}</p></div>`}
-async function w3Class(){openSheet(`<div class="sh"><h2>🧩 ตรวจใบงานทีมบทที่ 3</h2><button onclick="openXtAdmin()">กลับ</button></div><p><span class="wait"></span> กำลังโหลด…</p>`);
+async function w3ClassV2(){openSheet(`<div class="sh"><h2>🧩 ตรวจใบงานทีมบทที่ 3</h2><button onclick="openXtAdmin()">กลับ</button></div><p><span class="wait"></span> กำลังโหลด…</p>`);
  let pf={},ro={},mk={};try{pf=(await DB.ref("portfolio").once("value")).val()||{};ro=(await DB.ref("rosters").once("value")).val()||{};mk=(await DB.ref("marks").once("value")).val()||{}}catch(e){toast("อ่านข้อมูลไม่ได้ ตรวจสิทธิ์อาจารย์")}
  const L=Object.entries(pf).map(([uid,x])=>[uid,x?.w3]).filter(([,w])=>w&&w.at).sort((a,b)=>(b[1].sub||0)-(a[1].sub||0)),nm=s=>ro[s]?.n||"";
  const card=([uid,w])=>{const S=[...new Set([...w3S(w.mem),w.by].filter(Boolean))],ck=w3Check(w),g=S.map(s=>mk[s]?.w3r).find(Boolean)||{},v2=w.v===2;
@@ -2457,6 +2442,145 @@ async function tDash(force){const el=$("tDash");if(!el||!AUTH.teacher)return;
  DASH.at=Date.now();DASH.html=html;if($("tDash")){$("tDash").innerHTML=html;tDashBind()}}
 function tDashBind(){$("dashRef")&&($("dashRef").onclick=()=>tDash(true));document.querySelectorAll("[data-rk]").forEach(a=>a.onclick=()=>{NAV.back=null;rpRender(rpCtxTeacher(a.dataset.rk))})}
 
+/* ---------- v20e: Quiz Workshop บทที่ 3 (40 นาที) ----------
+   ข้อมูลเดิม portfolio/{uid}/w3 (v:3) · คะแนน marks/{sid}/w3r (v:3, raw/10) และ ws/3 = raw×0.3
+   ใบงานแบบ 4 สถานี (v:2) ที่ส่งไว้แล้วยังเปิดดูและตรวจได้ */
+const W5_MIN=40,W5_N=5,W5_VIS=W4_VIS.slice(0,3);
+const W5_RUB=[["vis","ความชัดเจนของ Vision",3,"กลุ่มเป้าหมาย ปัญหา และผลิตภัณฑ์ตรงกัน"],["sto","คุณภาพของ User Story",4,"ครบรูปแบบ เห็นคุณค่าชัด ไม่ซ้ำกัน"],["pri","การจัดลำดับและการตัดขอบเขต",3,"Must ไม่เกิน 3 ใบ มีงานที่ถูกตัดพร้อมเหตุผล"]];
+(function(){const g=(CH_GAMES[3]||[]).find(x=>x.k==="w3");if(g)g.t="Quiz Workshop (40 นาที)"})();
+const W5={tm:null,dirty:false,flash:null,busy:false};
+const w5Key=()=>"sq.w3bk."+(AUTH.u?.uid||"pv");
+function w5Backup(c){if(W3.pv)return;try{localStorage.setItem(w5Key(),JSON.stringify({at:Date.now(),d:c}))}catch(e){}}
+function w5ReadBackup(){try{return JSON.parse(localStorage.getItem(w5Key())||"null")}catch(e){return null}}
+function w5ClearBackup(){try{localStorage.removeItem(w5Key())}catch(e){}}
+function w5Left(d){return d?.t0?d.t0+W5_MIN*60000-Date.now():W5_MIN*60000}
+const w5Fmt=ms=>{ms=Math.max(0,ms);const m=Math.floor(ms/60000),s=Math.floor(ms%60000/1000);return`${m}:${String(s).padStart(2,"0")}`};
+function w3Check(d){d=d||{};if(d.v===2)return w3CheckV2(d);if(d.at&&d.v!==3&&typeof w3CheckV1==="function")return w3CheckV1(d);
+ const out=[],vis=d.vis||{},st=w4A(d.st).slice(0,W5_N),mo=w4A(d.mo);
+ const nv=W5_VIS.filter(([k])=>(vis[k]||"").trim()).length;out.push([nv===3,`ส่วนที่ 1 · Vision ครบ ${nv}/3 ช่อง`]);
+ const fill=st.filter(x=>(x?.s||"").trim()),nf=fill.filter(x=>w4Fmt(x.s)).length;
+ out.push([fill.length===W5_N&&nf===W5_N,`ส่วนที่ 2 · User Story ${fill.length}/5 ใบ · ครบรูปแบบ “ในฐานะ… ต้องการ… เพื่อ…” ${nf}/${fill.length||0}`]);
+ const idx=st.map((x,i)=>(x?.s||"").trim()?i:-1).filter(i=>i>=0),nm=idx.filter(i=>mo[i]).length,mu=idx.filter(i=>mo[i]==="M").length,nw=idx.filter(i=>mo[i]==="W").length,cut=(d.cut||"").trim().length>5;
+ out.push([idx.length>0&&nm===idx.length&&mu<=3&&nw>=1&&cut,nm?`ส่วนที่ 3 · จัดแล้ว ${nm}/${idx.length} ใบ · Must ${mu} ใบ${mu>3?" (เกิน 3 ใบ ให้ PO ตัดใหม่)":""} · ถูกตัด ${nw} ใบ${cut?" · มีเหตุผลการตัด":" · ยังไม่เขียนเหตุผลการตัด"}`:"ส่วนที่ 3 · ยังไม่ได้จัด MoSCoW"]);
+ return{out,a1:0}}
+async function openW3(pv){const u=AUTH.u;W3.pv=!!(pv&&AUTH.teacher);W5.collect=null;w5Stop();let d={},op=W3.pv?true:null,gr=null,note="";
+ if(!W3.pv){if(!u||!AUTH.prof?.sid){toast("เข้าสู่ระบบและยืนยันรหัสนิสิตก่อน");return}
+  openSheet(`<div class="sh"><h2>🧩 Quiz Workshop บทที่ 3</h2><button onclick="openXt()">กลับ</button></div><p><span class="wait"></span> กำลังโหลดคำตอบล่าสุดจากระบบ…</p>`);
+  try{d=(await DB.ref(`portfolio/${u.uid}/w3`).once("value")).val()||{};op=(await DB.ref("xt/open/w3").once("value")).val()}catch(e){toast("โหลดจากระบบไม่ได้ · ตรวจอินเทอร์เน็ต")}
+  try{gr=(await DB.ref(`marks/${AUTH.prof.sid}/w3r`).once("value")).val()}catch(e){}
+  if(op!==true&&!d.at&&!gr){toast("อาจารย์ยังไม่เปิด Quiz Workshop บทที่ 3");openXt();return}
+  if(d.at&&d.v!==3&&!d.sub)d={};
+  const bk=w5ReadBackup();if(bk&&bk.d&&bk.d.v===3&&(bk.at||0)>(d.at||0)&&!(d.sub&&!bk.d.sub)&&op===true){d={...d,...bk.d,t0:d.t0||bk.d.t0,sub:d.sub||null};note=`กู้คำตอบที่พิมพ์ไว้ในเครื่องนี้ (${new Date(bk.at).toLocaleTimeString("th-TH")}) ซึ่งยังไม่ได้บันทึกขึ้นระบบ · กด “บันทึกร่าง” เพื่อเก็บไว้`;W5.dirty=true}
+  if(op===true&&(!d.at||d.v===3)&&!d.t0&&!d.sub){d.v=3;d.t0=now();try{await DB.ref(`portfolio/${u.uid}/w3`).update({v:3,t0:d.t0,at:d.at||now(),by:AUTH.prof.sid,name:AUTH.prof?.name||u.displayName||""});d.at=d.at||now()}catch(e){}}}
+ else{d=W3.pd||{v:3,t0:now()};W3.pd=d}
+ const over=!W3.pv&&d.v===3&&d.t0&&w5Left(d)<=0;
+ W3.ro=!W3.pv&&(op!==true||(d.at&&d.v!==3)||over);W3.d=d;W3.gr=gr;W5.note=note;
+ if(over&&op===true&&!d.sub&&d.v===3){await w5Submit(true);return}
+ w3Render()}
+function w3Render(){const d=W3.d||{},ro=W3.ro,dis=ro?" disabled":"",gr=W3.gr,v=x=>esc(x??"");
+ if(d.at&&d.v!==3){openSheet(`<div class="sh"><h2>🧩 Workshop บทที่ 3</h2><button onclick="openXt()">กลับ</button></div><p class="note warn">ทีมส่งใบงานแบบเดิมไว้แล้ว · ดูได้อย่างเดียว</p>${w3View(d)}`);return}
+ const inp=(id,val,ph)=>`<input class="w3in" id="${id}" value="${v(val)}" placeholder="${v(ph||"")}"${dis}>`;
+ const ta=(id,val,ph,r)=>`<textarea class="w3in" id="${id}" rows="${r||2}" placeholder="${v(ph||"")}"${dis}>${v(val)}</textarea>`;
+ const sel=(id,val,opts)=>`<select class="w3in" id="${id}"${dis}><option value=""></option>${opts.map(([k,n])=>`<option value="${k}"${String(val)===String(k)?" selected":""}>${esc(n)}</option>`).join("")}</select>`;
+ const vis=d.vis||{},st=w4A(d.st),mo=w4A(d.mo),rl=d.roles||{};
+ const rub=gr?.v===2?W4_RUB:W5_RUB;
+ const grBox=gr?`<div class="tbox" style="border-left:4px solid var(--ok,#2e9e5b);margin-bottom:8px"><b>ผลการตรวจจากอาจารย์: ${gr.raw??"–"}/10 → ${gr.tot}/3 คะแนน</b><div class="muted" style="font-size:13px">${gr.v>=2?rub.map(([k,n,m])=>`${n} ${gr[k]??"–"}/${m}`).join(" · "):""}</div>${gr.cm?`<div style="margin-top:4px;white-space:pre-wrap">${esc(gr.cm)}</div>`:""}</div>`:"";
+ const ex=(t,body)=>`<details class="w4ex"><summary>👀 ดูตัวอย่าง CleanFit · ${t}</summary><div class="tbox" style="margin-top:4px;font-size:13.5px">${body}</div></details>`;
+ const flash=W5.flash;W5.flash=null;
+ const left=w5Left(d),showT=!ro&&!d.sub;
+ openSheet(`<div class="sh"><h2>🧩 Quiz Workshop บทที่ 3 ${showT?`<span class="pill" id="w5tm" style="font-size:15px;vertical-align:middle">⏱ ${w5Fmt(left)}</span>`:""}</h2><button id="w5Back">กลับ</button></div>
+ ${flash?`<div class="tbox" style="border-left:4px solid ${flash.ok?"var(--ok,#2e9e5b)":"#d0453f"};margin-bottom:8px;font-size:15px"><b>${esc(flash.t)}</b>${flash.s?`<div class="muted" style="font-size:13px">${esc(flash.s)}</div>`:""}</div>`:""}
+ ${W5.note?`<div class="tbox" style="border-left:4px solid #d99a1e;margin-bottom:8px;font-size:13.5px">${esc(W5.note)}</div>`:""}
+ ${W3.pv?`<p class="note warn" style="margin:0 0 8px">โหมดทดลองของอาจารย์ · ไม่บันทึกข้อมูล</p>`:""}${ro?`<p class="note warn" style="margin:0 0 8px">${d.t0&&w5Left(d)<=0?"หมดเวลา 40 นาทีแล้ว":"อาจารย์ปิดแล้ว"} · ดูได้อย่างเดียว</p>`:""}${grBox}
+ <div class="tbox" style="border-left:4px solid var(--accent);margin-bottom:8px;font-size:14px"><b>⏱ ทำภายใน ${W5_MIN} นาที</b> นับจากเปิดครั้งแรก · หมดเวลาระบบส่งให้อัตโนมัติ · <b>3 คะแนน = ${w4Pct()}% ของรายวิชา</b><div class="muted" style="font-size:13px">ผู้จดบันทึกทำและส่งคนเดียว ใส่รหัสสมาชิกทุกคน · กด “💾 บันทึกร่าง” เป็นระยะ ระบบจะยืนยันทุกครั้งที่บันทึกสำเร็จ</div></div>
+ <div class="w3g2"><label><span class="lbl">ชื่อทีม</span>${inp("w4team",d.team,"เช่น ทีม Beacon A")}</label><label><span class="lbl">รหัสนิสิตสมาชิกทุกคน (รวมตัวเอง)</span>${inp("w4mem",d.mem||(W3.pv?"":AUTH.prof?.sid||""),"6720210033 6720210034 …")}</label></div>
+ <div class="w4g3"><label><span class="lbl">🖍️ Product Owner</span>${inp("w4po",rl.po,"ชื่อ")}</label><label><span class="lbl">⏱️ Scrum Master</span>${inp("w4sm",rl.sm,"ชื่อ")}</label><label><span class="lbl">🛠️ Developer</span>${inp("w4dv",rl.dev,"ชื่อ")}</label></div>
+ <h3 class="sgh">เลือกโจทย์ 1 ข้อ</h3>
+ <div class="w4opt">${Object.entries(W4_OPT).map(([k,[t,s]])=>`<label class="tbox w4o${d.opt===k?" on":""}"><input type="radio" name="w4opt" value="${k}"${d.opt===k?" checked":""}${dis}> <b>${t}</b><div class="muted" style="font-size:13px">${s}</div></label>`).join("")}</div>
+ <div id="w4optA" style="display:${d.opt==="A"?"block":"none"}"><details><summary class="muted">คำขอ 10 รายการของ SCIBeacon รุ่นที่ 2</summary><ol style="font-size:13.5px;margin:4px 0">${W3_ITEMS.map(t=>`<li>${esc(t)}</li>`).join("")}</ol></details></div>
+ <label id="w4optB" style="display:${d.opt==="B"?"block":"none"}"><span class="lbl">ไอเดียของกลุ่ม</span>${inp("w4topic",d.topic,"เช่น จองโต๊ะโรงอาหาร")}</label>
+ <h3 class="sgh">ส่วนที่ 1 · Product Vision</h3>
+ ${ex("Vision",W5_VIS.map(([k,n])=>`<b>${n.split(" · ")[0]}</b> ${esc(W4_CF[k])}`).join("<br>"))}
+ <div class="w3vis">${W5_VIS.map(([k,n,ph])=>`<label><span class="lbl">${n}</span>${inp("w4v_"+k,vis[k],ph)}</label>`).join("")}</div>
+ <h3 class="sgh">ส่วนที่ 2 · User Story 5 ใบ</h3>
+ <p class="muted" style="margin:0 0 6px;font-size:13px">เขียนในรูปแบบ “ในฐานะ… ฉันต้องการ… เพื่อ…” ให้ครอบคลุมการใช้งานหลัก</p>
+ ${ex("User Story",`<i>S1 ในฐานะพนักงานออฟฟิศที่งานยุ่ง ฉันต้องการเลือกแพ็กเกจรายเดือนและตัดเงินอัตโนมัติ เพื่อไม่ต้องสั่งและโอนเงินทุกวัน</i>`)}
+ ${Array.from({length:W5_N},(_,i)=>`<label><span class="lbl">S${i+1}</span>${ta("w4s_"+i,st[i]?.s,"ในฐานะ… ฉันต้องการ… เพื่อ…",2)}</label>`).join("")}
+ <h3 class="sgh">ส่วนที่ 3 · จัดลำดับ MoSCoW และตัดขอบเขต</h3>
+ <p class="muted" style="margin:0 0 6px;font-size:13px">Must ไม่เกิน 3 ใบ และต้องมีงานที่ถูกตัด (Won't) อย่างน้อย 1 ใบ · PO ตัดสินสุดท้าย</p> <b id="w4mp" class="muted"></b>
+ ${ex("MoSCoW",`<b>Must</b> ปิ่นโต · เมนู 30 วัน · แพ้อาหาร · <b>Won't</b> สรุปโภชนาการรายสัปดาห์ (ต้องเก็บประวัติการกินและสร้างรายงาน แรงมากเมื่อเทียบกับคุณค่าในรุ่นแรก)`)}
+ <div class="tw"><table class="score w3t"><tr><th>Story</th><th>MoSCoW</th></tr>${Array.from({length:W5_N},(_,i)=>`<tr><td><b>S${i+1}</b> <span class="muted" id="w5st_${i}">${esc((st[i]?.s||"").slice(0,80))}</span></td><td>${sel("w4o_"+i,mo[i]||"",W4_MO)}</td></tr>`).join("")}</table></div>
+ <label><span class="lbl">งานที่ถูกตัด (Won't) และเหตุผล</span>${ta("w4cut",d.cut,"เช่น S5 ถูกตัดเพราะ…",2)}</label>
+ <h3 class="sgh">ตรวจทานก่อนส่ง</h3><div id="w3chk"></div>
+ <div class="tbox muted" style="font-size:13px">เกณฑ์ ${W5_RUB.map(([,n,m])=>`${n} ${m}`).join(" · ")} = 10 คะแนน → แปลงเป็นใบงาน 3 คะแนน</div>
+ <p class="muted" id="w3st" style="min-height:1.2em">${d.sub?`✅ ส่งให้อาจารย์แล้ว ${new Date(d.sub).toLocaleString("th-TH")}`:d.at&&d.v===3?`บันทึกในระบบล่าสุด ${new Date(d.at).toLocaleString("th-TH")}`:""}</p>
+ ${ro?"":`<div class="row" style="gap:8px;flex-wrap:wrap"><button class="big" id="bW5Save" style="flex:1">💾 บันทึกร่าง</button><button class="pri big" id="bW3Send" style="flex:1">${d.sub?"📤 ส่งฉบับแก้ไข":"📤 ส่งคำตอบให้อาจารย์"}</button></div>`}`);
+ const g=id=>($(id)?.value||"").trim();
+ const collect=()=>({v:3,t0:W3.d?.t0||null,team:g("w4team").slice(0,80),mem:g("w4mem").slice(0,200),roles:{po:g("w4po").slice(0,60),sm:g("w4sm").slice(0,60),dev:g("w4dv").slice(0,120)},
+  opt:document.querySelector('input[name="w4opt"]:checked')?.value||"",topic:g("w4topic").slice(0,120),vis:Object.fromEntries(W5_VIS.map(([k])=>[k,g("w4v_"+k).slice(0,300)])),
+  st:Array.from({length:W5_N},(_,i)=>({s:g("w4s_"+i).slice(0,400)})),mo:Array.from({length:W5_N},(_,i)=>g("w4o_"+i)),cut:g("w4cut").slice(0,600)});
+ W5.collect=collect;
+ const live=()=>{const c=collect();$("w4optA").style.display=c.opt==="A"?"block":"none";$("w4optB").style.display=c.opt==="B"?"block":"none";document.querySelectorAll(".w4o").forEach(l=>l.classList.toggle("on",l.querySelector("input").checked));
+  c.st.forEach((x,i)=>{const e=$("w5st_"+i);if(e)e.textContent=x.s.slice(0,80)});
+  const idx=c.st.map((x,i)=>x.s?i:-1).filter(i=>i>=0),mu=idx.filter(i=>c.mo[i]==="M").length;$("w4mp").textContent=idx.length?`ตอนนี้ Must ${mu}/${idx.length} ใบ`:"";
+  const ck=w3Check(c);$("w3chk").innerHTML=ck.out.map(([ok,t])=>`<div class="tbox" style="margin-bottom:4px;border-left:4px solid ${ok?"var(--ok,#2e9e5b)":"var(--warn,#d99a1e)"}">${ok?"✓":"•"} ${esc(t)}</div>`).join("");return c};
+ const body=$("sheetBody");body.oninput=body.onchange=()=>{if(!$("w5Back")){body.oninput=body.onchange=null;return}const c=live();if(!ro&&!W3.pv){W5.dirty=true;w5Backup({...c,sub:W3.d?.sub||null});$("w3st").textContent="มีการแก้ไขที่ยังไม่ได้บันทึกขึ้นระบบ · กด 💾 บันทึกร่าง"}};live();
+ $("w5Back").onclick=async()=>{if(W5.dirty&&!ro&&!W3.pv){$("w5Back").disabled=true;const ok=await w5Save(false,true);if(!ok&&!confirm("บันทึกขึ้นระบบไม่สำเร็จ · คำตอบยังเก็บไว้ในเครื่องนี้ ออกจากหน้านี้หรือไม่"))return($("w5Back").disabled=false)}w5Stop();W3.pv?openXtAdmin():openXt()};
+ $("bW5Save")&&($("bW5Save").onclick=()=>w5Save(false));
+ $("bW3Send")&&($("bW3Send").onclick=()=>w5Submit(false));
+ w5Stop();if(showT){W5.tm=setInterval(()=>{const e=$("w5tm");if(!e){w5Stop();return}const l=w5Left(W3.d);e.textContent="⏱ "+w5Fmt(l);if(l<=5*60000)e.style.background="#fde2e1";if(l<=0&&!W3.pv){w5Stop();w5Submit(true)}},1000)}
+ if(!W3.pv&&!ro)window.onbeforeunload=()=>W5.dirty?"มีคำตอบที่ยังไม่ได้บันทึก":undefined}
+function w5Stop(){if(W5.tm){clearInterval(W5.tm);W5.tm=null}}
+/* บันทึกขึ้นระบบ → อ่านกลับเพื่อยืนยัน → แสดงผลและเปิดหน้าเดิมจากข้อมูลในระบบ */
+async function w5Save(sub,quiet,auto){if(W3.pv){toast("โหมดทดลอง · ไม่บันทึก");return true}if(W5.busy)return false;
+ const c=W5.collect?W5.collect():null;if(!c)return false;W5.busy=true;
+ const b1=$("bW5Save"),b2=$("bW3Send");[b1,b2].forEach(b=>b&&(b.disabled=true));const st=$("w3st");st&&(st.textContent=sub?"กำลังส่ง…":"กำลังบันทึก…");
+ c.at=now();c.by=AUTH.prof?.sid||"";c.name=AUTH.prof?.name||AUTH.u?.displayName||"";c.sub=sub?now():(W3.d?.sub||null);if(auto)c.auto=true;
+ const path=`portfolio/${AUTH.u.uid}/w3`;let ok=false;
+ try{await DB.ref(path).set(c);const back=(await DB.ref(path).once("value")).val();ok=!!back&&back.at===c.at&&(!sub||!!back.sub);if(ok)W3.d=back}catch(e){ok=false}
+ W5.busy=false;
+ if(ok){W5.dirty=false;w5ClearBackup();W5.note="";window.onbeforeunload=null;
+  const t=new Date(c.at).toLocaleTimeString("th-TH");
+  W5.flash=sub?{ok:1,t:auto?`⏱ หมดเวลา · ระบบส่งคำตอบให้อัตโนมัติแล้ว (${t})`:`✅ ส่งคำตอบสำเร็จ · ระบบบันทึกแล้วเมื่อ ${t}`,s:auto?"":"ยังแก้ไขและส่งใหม่ได้จนหมดเวลาหรืออาจารย์ปิด"}:{ok:1,t:`💾 บันทึกร่างสำเร็จ · ${t}`,s:"ข้อมูลด้านล่างโหลดใหม่จากระบบแล้ว"};
+  if(quiet)return true;toast(sub?"ส่งคำตอบสำเร็จ":"บันทึกร่างสำเร็จ");
+  const sc=$("sheetBody")?.scrollTop||0;if(auto||w5Left(W3.d)<=0)W3.ro=true;w3Render();requestAnimationFrame(()=>{const sb=$("sheetBody");if(sb)sb.scrollTop=sub?0:sc});return true}
+ w5Backup({...c,sub:W3.d?.sub||null});[b1,b2].forEach(b=>b&&(b.disabled=false));
+ const msg=sub?"❌ ส่งไม่สำเร็จ · คำตอบยังเก็บไว้ในเครื่องนี้ ตรวจอินเทอร์เน็ตแล้วกดส่งอีกครั้ง":"❌ บันทึกไม่สำเร็จ · คำตอบยังเก็บไว้ในเครื่องนี้ ตรวจอินเทอร์เน็ตแล้วกดบันทึกอีกครั้ง";
+ st&&(st.textContent=msg);if(!quiet)toast(msg);return false}
+async function w5Submit(auto){const c=W5.collect?W5.collect():(W3.d||{});
+ if(!auto){if(!c.team){toast("ใส่ชื่อทีมก่อนส่ง");return}if(!c.opt){toast("เลือกโจทย์ A หรือ B ก่อนส่ง");return}if(w3S(c.mem).length<2){toast("ใส่รหัสนิสิตของสมาชิกทุกคน อย่างน้อย 2 คน");return}
+  const miss=w3Check(c).out.filter(x=>!x[0]).length;
+  if(!confirm(`${miss?`ยังมี ${miss} ส่วนที่ไม่ครบ\n`:""}ยืนยันส่งคำตอบของทีม “${c.team}” ให้อาจารย์?\n(ส่งแล้วยังแก้ไขและส่งใหม่ได้จนหมดเวลา)`))return}
+ if(auto&&!W5.collect){W5.collect=()=>({...(W3.d||{}),v:3})}
+ const ok=await w5Save(true,false,auto);if(!ok&&auto){W3.ro=true;w3Render()}}
+function w3View(d){d=w4Norm(d||{});if(d.v===2)return w3ViewV2(d);if(d.v!==3)return typeof w3ViewV1==="function"?w3ViewV1(d):"";const v=x=>esc(x||"–"),vis=d.vis||{},st=w4A(d.st),mo=w4A(d.mo);
+ const by=k=>st.map((x,i)=>x?.s&&mo[i]===k?"S"+(i+1):"").filter(Boolean).join(" ")||"–";
+ return`<div class="w3vw"><p style="font-size:13px"><b>โจทย์</b> ${esc(W4_OPT[d.opt]?.[0]||"–")}${d.topic?` · ${esc(d.topic)}`:""} · <b>PO</b> ${v(d.roles?.po)} · <b>SM</b> ${v(d.roles?.sm)} · <b>Dev</b> ${v(d.roles?.dev)}${d.t0&&d.sub?` · ใช้เวลา ${Math.max(1,Math.round((d.sub-d.t0)/60000))} นาที`:""}${d.auto?" · ส่งอัตโนมัติเมื่อหมดเวลา":""}</p>
+ <p style="font-size:13px"><b>Vision</b> ${W5_VIS.map(([k,n])=>`<b class="muted">${n.split(" · ")[0]}</b> ${v(vis[k])}`).join(" · ")}</p>
+ <table class="score w3t"><tr><th>#</th><th>User Story</th><th>MoSCoW</th></tr>${st.map((x,i)=>x?.s?`<tr><td>S${i+1}</td><td>${esc(x.s)}${w4Fmt(x.s)?"":' <span style="color:var(--bad,#d0453f)">(รูปแบบไม่ครบ)</span>'}</td><td>${v(mo[i])}</td></tr>`:"").join("")}</table>
+ <p style="font-size:13px"><b>Must</b> ${by("M")} · <b>Should</b> ${by("S")} · <b>Could</b> ${by("C")} · <b>Won't</b> ${by("W")}<br><b>เหตุผลการตัด</b> ${v(d.cut)}</p></div>`}
+async function w3Class(){openSheet(`<div class="sh"><h2>🧩 ตรวจ Quiz Workshop บทที่ 3</h2><button onclick="openXtAdmin()">กลับ</button></div><p><span class="wait"></span> กำลังโหลด…</p>`);
+ let pf={},ro={},mk={};try{pf=(await DB.ref("portfolio").once("value")).val()||{};ro=(await DB.ref("rosters").once("value")).val()||{};mk=(await DB.ref("marks").once("value")).val()||{}}catch(e){toast("อ่านข้อมูลไม่ได้ ตรวจสิทธิ์อาจารย์")}
+ const L=Object.entries(pf).map(([uid,x])=>[uid,x?.w3]).filter(([,w])=>w&&w.at&&(w.sub||w.st||w.vis||w.team)).sort((a,b)=>(b[1].sub||0)-(a[1].sub||0)),nm=s=>ro[s]?.n||"";
+ const RUB=w=>w.v===3?W5_RUB:w.v===2?W4_RUB:[["a1","A1",0.75],["a2","A2",1],["b1","B1",0.75],["b2","B2",0.5]];
+ const card=([uid,w])=>{const S=[...new Set([...w3S(w.mem),w.by].filter(Boolean))],ck=w3Check(w),g=S.map(s=>mk[s]?.w3r).find(Boolean)||{},rub=RUB(w);
+  const tag=w.v===3?"Quiz 40 นาที":w.v===2?"แบบ 4 สถานี":"แบบเดิม";
+  return`<div class="tbox" style="margin-bottom:10px"><div class="row" style="justify-content:space-between;align-items:center"><div><b>${esc(w.team||"(ไม่มีชื่อทีม)")}</b> <span class="tag">${tag}</span> · ${esc(W4_OPT[w.opt]?.[0]||"")} · ${w.sub?`ส่งแล้ว ${new Date(w.sub).toLocaleString("th-TH")}${w.auto?" (อัตโนมัติ)":""}`:`<span style="color:var(--warn,#d99a1e)">ยังเป็นร่าง · ${new Date(w.at).toLocaleString("th-TH")}</span>`} · ผู้ส่ง ${esc(w.by)} ${esc(w.name||nm(w.by))}</div>${g.tot!=null?`<span class="pill">ตรวจแล้ว ${g.raw!=null?g.raw+"/10 → ":""}${g.tot}/3</span>`:""}</div>
+  <div class="muted" style="font-size:13px">สมาชิก: ${S.map(s=>`${esc(s)} ${ro[s]?esc(nm(s)):'<span style="color:var(--bad,#d0453f)">ไม่พบในรายชื่อ</span>'}`).join(" · ")}</div>
+  <div style="font-size:13px;margin:4px 0">${ck.out.map(([ok,t])=>`${ok?"✓":"•"} ${esc(t)}`).join("<br>")}</div>
+  <details><summary>ดูคำตอบทั้งหมด</summary>${w3View(w)}</details>
+  <div class="row" style="gap:6px;align-items:flex-end;margin-top:6px;flex-wrap:wrap">${rub.map(([k,n,m])=>`<label style="font-size:13px">${esc(n)} /${m}<br><input class="roin" type="number" min="0" max="${m}" step="0.25" data-w3g="${uid}|${k}" value="${g[k]??""}"></label>`).join("")}
+  <label style="flex:1;min-width:200px;font-size:13px">ข้อเสนอแนะถึงทีม<br><input class="w3in" data-w3cm="${uid}" value="${esc(g.cm||"")}"></label><button class="pri" data-w3sv="${uid}">บันทึกให้ทั้งทีม</button></div></div>`};
+ openSheet(`<div class="sh"><h2>🧩 ตรวจ Quiz Workshop บทที่ 3 (${L.length})</h2><button onclick="openXtAdmin()">กลับ</button></div>
+ <p class="muted" style="margin-top:0">เกณฑ์ Quiz 10 คะแนน: ${W5_RUB.map(([,n,m,t])=>`${n} ${m} (${t})`).join(" · ")} · ระบบแปลงเป็นใบงาน 3 คะแนน (×0.3) ให้สมาชิกทุกคนในรายชื่อ และนิสิตเห็นทันที</p>
+ ${L.length?L.map(card).join(""):`<p class="muted">ยังไม่มีทีมส่งคำตอบ</p>`}`);
+ document.querySelectorAll("[data-w3sv]").forEach(b=>b.onclick=async()=>{const uid=b.dataset.w3sv,w=pf[uid].w3,rub=RUB(w),v23=w.v>=2,S=[...new Set([...w3S(w.mem),w.by].filter(Boolean))].filter(s=>ro[s]);const r={at:now(),team:w.team||"",cm:(document.querySelector(`[data-w3cm="${uid}"]`)?.value||"").slice(0,1000)};let tot=0;
+  for(const [k,,m] of rub){const x=document.querySelector(`[data-w3g="${uid}|${k}"]`).value;if(x===""){toast(`กรอกคะแนนให้ครบ ${rub.length} ข้อ`);return}r[k]=Math.max(0,Math.min(m,+x));tot+=r[k]}
+  if(!S.length){toast("ไม่พบรหัสสมาชิกในรายชื่อนิสิต");return}
+  if(v23){r.v=w.v;r.raw=Math.round(100*tot)/100;r.tot=Math.round(30*tot)/100}else r.tot=Math.round(100*tot)/100;
+  const clash=S.filter(s=>mk[s]?.w3r&&mk[s].w3r.team!==r.team);if(clash.length&&!confirm(`${clash.join(", ")} มีคะแนนจากทีมอื่นแล้ว จะเขียนทับหรือไม่`))return;
+  const up={};for(const s of S){up[`${s}/w3r`]=r;up[`${s}/ws/3`]=r.tot}try{await DB.ref("marks").update(up);toast(`บันทึก ${v23?r.raw+"/10 → ":""}${r.tot}/3 ให้ ${S.length} คนแล้ว`);w3Class()}catch(e){toast("บันทึกไม่ได้ ต้องเป็นบัญชีอาจารย์")}})}
+
 /* ---------- chapter 3 team game: Scope Market (one device per team · portfolio/{uid}/s3 · team score 3) ---------- */
 const SM_F=[{k:"ck",n:"ลงชื่อเข้าชั้นเรียนผ่านบีคอน",c:5,v:5},{k:"rp",n:"รายงานการเข้าเรียนสำหรับอาจารย์",c:3,v:4,p:"ck"},{k:"ev",n:"แจ้งกิจกรรมเมื่อเข้าใกล้บีคอน",c:5,v:3,note:"ลดความเสี่ยง: พิสูจน์ว่าบีคอนทำงานกับ LINE"},
  {k:"rm",n:"ถามตำแหน่งห้องในอาคาร SC1",c:3,v:5},{k:"qr",n:"สแกน QR เพิ่มเพื่อน LINE",c:2,v:3},{k:"fp",n:"แผนผังชั้นในคำตอบ",c:3,v:3,p:"rm"},{k:"ab",n:"แจ้งเตือนอาจารย์ที่ปรึกษาเมื่อขาดเรียนเกิน 3 ครั้ง",c:5,v:4,p:"ck"},
@@ -2790,12 +2914,8 @@ function wireTeacherBar(){$("bTBack")&&($("bTBack").onclick=()=>{tview=null;G=nu
 function showRole(r,onPick){const R0=ROLES[r];openSheet(`<div class="sh"><h2 style="color:${R0.c}">${R0.n}</h2><button onclick="closeSheet()">ปิด</button></div>${R0.en?`<div class="muted">${R0.en}</div>`:""}<p>${R0.duty}</p><div class="pow"><b>★ ${R0.pow}</b><div>${R0.pd}</div></div>${onPick?`<button class="pri big" style="margin-top:12px" id="bPick">${myRole()===r?"ยกเลิกบทนี้":"เลือกบทนี้"}</button>`:""}`);if(onPick)$("bPick").onclick=()=>{closeSheet();onPick()}}
 function openSheet(h){$("sheetBody").innerHTML=h;$("sheet").hidden=false;sheetOpen=true}
 function closeSheet(){$("sheet").hidden=true;sheetOpen=null}
-const sheetLocked=()=>!!$("w4mot")&&typeof W3!=="undefined"&&!W3.ro;
-$("sheet").addEventListener("click",e=>{if(e.target.id!=="sheet")return;if(sheetLocked()){w3Flush();toast("ใบงานยังเปิดอยู่ · ระบบเก็บคำตอบไว้แล้ว · กดปุ่ม “กลับ” เพื่อออก");return}closeSheet()});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("sheet").hidden){if(sheetLocked()){e.preventDefault();return}closeSheet()}});
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")w3Flush()});
-window.addEventListener("pagehide",()=>w3Flush());
-window.addEventListener("popstate",()=>{if(typeof W3!=="undefined"&&W3.hist&&$("w4mot")){w3Flush();try{history.pushState({w3:1},"")}catch(e){}toast("ระบบเก็บคำตอบไว้แล้ว · กดปุ่ม “กลับ” ในใบงานเพื่อออก")}else if(typeof W3!=="undefined")W3.hist=false});
+$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("sheet").hidden)closeSheet()});
 
 function boardH(){let h=`<div class="board" role="grid" aria-label="กระดานเกม">`;for(let r=0;r<4;r++){h+=`<div class="lane ${G.spr===r+1?"cur":""}"><div class="ln">รอบ ${r+1}</div>`;for(let i=0;i<10;i++){const p=r*10+i+1,t=CELLTYPE(p);const sym={P:"P",R:"R",K:"?",E:"!",S:"S",D:"D"}[t];h+=`<button class="cell ${t} ${p<G.pos&&G.spr>r?"past":""} ${G.pos===p?"here":""}" data-cell="${p}" aria-label="ช่อง ${p} ${CINFO[t][0]}"><span class="n">${p}</span>${sym}${G.pos===p?`<span class="pawn"></span>`:""}</button>`}h+=`</div>`}return h+`</div>`}
 function statsH(){const s=[["m","เงิน ฿",G.m],["s","พอใจ",G.sat],["b","บั๊ก",G.bug],["o","โบนัส",G.bon],["","งานเสร็จ",G.sp],["","สัญญา",G.ph==="plan"||G.ph==="move"||G.ph==="card"||G.ph==="daily"||G.ph==="review"?G.commit:"–"]];
