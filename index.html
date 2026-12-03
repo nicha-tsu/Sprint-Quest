@@ -2232,7 +2232,7 @@ function renderStudent(app){renderStudentV19(app);const att=$("stAtt");if(!AUTH.
  att.replaceWith(card);card.querySelector("#stAttIn").id="stAtt";
  const old=document.querySelector(".stgrid");old&&old.remove();const jc=$("stJoin")?.closest(".card");jc&&jc.remove();
  card.insertAdjacentHTML("afterend",`<button class="st-res" id="stRes"><span>📁</span><div><b>ผลการเรียนของฉัน</b><small>คะแนน · แผนที่ด่าน · การเข้าเรียน · ยื่นลา</small></div></button>
- <details class="card" style="margin-top:12px"><summary class="muted" style="cursor:pointer">มีรหัสห้องเกม 5 ตัวจากอาจารย์?</summary><div class="row" style="gap:6px;margin-top:8px"><input id="cd" class="code-in" maxlength="5" placeholder="รหัสห้อง" autocomplete="off" autocapitalize="characters" style="flex:1"><button class="big" id="stJoin">เข้า</button></div></details>`);
+ <details class="card" style="margin-top:12px"><summary class="muted" style="cursor:pointer">เข้าห้องเกมทีมด้วยรหัส 5 ตัว (ไม่ใช่รหัสเช็คชื่อ)</summary><div class="row" style="gap:6px;margin-top:8px"><input id="cd" class="code-in" maxlength="5" placeholder="รหัสห้อง" autocomplete="off" autocapitalize="characters" style="flex:1"><button class="big" id="stJoin">เข้า</button></div></details>`);
  $("stRes").onclick=openMyRes;
  $("stJoin").onclick=()=>{const c=$("cd").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");if(c.length!==5){toast("รหัสห้องมี 5 ตัว");return}ME.n=ME.n||(AUTH.u.displayName||"นิสิต").split(" ")[0].slice(0,14);store.set("sq.me",ME);joinClass(c,false)};
  if(!STA.live){STA.live=1;let first=true;DB.ref("xt/open").on("value",()=>{if(first){first=false;return}stActs()})}}
@@ -2245,7 +2245,7 @@ async function v20StudentAtt(){const el=$("stAtt");if(!el||!AUTH.prof?.sid)retur
  const o=r.open;let top="";
  if(o&&V20ME.checked)top=`<div class="attok">✅ เช็คชื่อแล้ว · ${ST_T[o.st]} ${fmtT(o.at)} <span class="muted" style="font-weight:400">สัปดาห์ ${o.wk} · บทที่ ${o.ch}</span></div>`;
  else if(o)top=`<button class="pri attbig" id="bCheckIn">📍 เช็คชื่อเข้าห้อง<br><small style="font-weight:400">สัปดาห์ ${o.wk} · บทที่ ${o.ch} ${esc(CH_T[o.ch]||"")}</small></button>
-  <div id="ciCode" hidden><p class="muted" style="margin:6px 0 4px">อยู่นอกพิกัดหรือ GPS ไม่แม่น ใช้รหัสคาบบนจอหน้าห้อง</p><div class="row" style="gap:6px"><input id="ciCodeIn" class="code-in" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="รหัสคาบ" style="flex:1"><button class="big" id="bCiCode">ส่ง</button></div></div><p class="muted" id="ciMsg" style="margin:4px 0 0;font-size:13.5px"></p>`;
+  <div id="ciCode"${o.mode==="both"?"":" hidden"}><p class="muted" style="margin:8px 0 4px">หรือกรอกรหัสคาบที่อาจารย์แจ้ง (ใช้เมื่อ GPS ไม่ผ่าน)</p><div class="row" style="gap:6px"><input id="ciCodeIn" class="code-in" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="รหัสคาบ เช่น P101" style="flex:1"><button class="big" id="bCiCode">ส่งรหัส</button></div></div><p class="muted" id="ciMsg" style="margin:4px 0 0;font-size:13.5px"></p>`;
  el.innerHTML=top+(r.sum.warn?`<div class="attwarn">⚠️ ขาดเรียน ${r.sum.n.absent} ครั้ง (เกิน ${v20Course().att.warnAbs} ครั้ง) โปรดติดต่ออาจารย์ผู้สอน</div>`:"");
  if($("bCheckIn"))$("bCheckIn").onclick=()=>v20DoCheckIn(o);if($("bCiCode"))$("bCiCode").onclick=()=>v20DoCheckIn(o,$("ciCodeIn").value.trim());
  stActs()}
@@ -2602,6 +2602,165 @@ async function w3Class(){openSheet(`<div class="sh"><h2>🧩 ตรวจ Quiz W
   if(v23){r.v=w.v;r.raw=Math.round(100*tot)/100;r.tot=Math.round(30*tot)/100}else r.tot=Math.round(100*tot)/100;
   const clash=S.filter(s=>mk[s]?.w3r&&mk[s].w3r.team!==r.team);if(clash.length&&!confirm(`${clash.join(", ")} มีคะแนนจากทีมอื่นแล้ว จะเขียนทับหรือไม่`))return;
   const up={};for(const s of S){up[`${s}/w3r`]=r;up[`${s}/ws/3`]=r.tot}try{await DB.ref("marks").update(up);toast(`บันทึก ${v23?r.raw+"/10 → ":""}${r.tot}/3 ให้ ${S.length} คนแล้ว`);w3Class()}catch(e){toast("บันทึกไม่ได้ ต้องเป็นบัญชีอาจารย์")}})}
+
+/* ================= v20f · เอกสารประกอบการสอน · คะแนนรายกิจกรรม · วิเคราะห์ผลการเรียนและพัฒนาการ =================
+   ข้อมูล: config/docs/{ch}/{id} = {t, u, at}  (อาจารย์เขียน · ผู้ที่เข้าสู่ระบบอ่านได้ ตามกฎเดิมของ config)
+   คะแนนอ่านจาก portfolio/{uid} · marks/{sid} · xt/open ผ่าน rpLoad() และ liveSum() เดิม ไม่ต้องแก้ฝั่งเซิร์ฟเวอร์ */
+(function(){const st=document.createElement("style");st.textContent=`
+.dcl{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line,#dfe3ea);border-radius:12px;margin:6px 0;text-decoration:none;color:inherit;background:var(--surface,#fff)}
+.dcl:hover{border-color:var(--accent,#2f6fd6)}.dcl .ic{font-size:20px}.dcl b{display:block}.dcl small{color:var(--muted,#667085);word-break:break-all}
+.dch{margin:14px 0 4px;font-size:15px}
+.acx{border:1px solid var(--line,#dfe3ea);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--surface,#fff)}
+.acx .hd{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.acx .pt{font-family:var(--display);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.acx .dt{font-size:13px;color:var(--muted,#667085);margin-top:4px}
+.acsum{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 2px}.acsum>div{flex:1;min-width:120px;background:var(--bg2,#f4f6f9);border-radius:12px;padding:10px 12px}
+.acsum b{font-size:22px;font-family:var(--display)}
+.anb{display:grid;grid-template-columns:120px 1fr 56px;gap:8px;align-items:center;margin:5px 0;font-size:14px}
+.anb .tr{height:14px;background:var(--bg2,#eef1f5);border-radius:7px;position:relative;overflow:hidden}
+.anb .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:var(--accent,#2f6fd6)}
+.anb .tr i.lo{background:#e8892b}.anb .tr s{position:absolute;left:60%;top:-2px;bottom:-2px;border-left:2px dashed #98a2b3}
+.anb .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.anrec{margin:6px 0;padding:8px 12px;border-left:4px solid var(--accent,#2f6fd6);background:var(--bg2,#f4f6f9);border-radius:0 10px 10px 0}
+`;document.head.appendChild(st)})();
+
+/* ---------- เอกสารประกอบการสอน ---------- */
+const DOCS={d:null,at:0};
+async function docsLoad(force){if(DOCS.d&&!force&&Date.now()-DOCS.at<60000)return DOCS.d;
+ try{DOCS.d=(await DB.ref("config/docs").once("value")).val()||{}}catch(e){DOCS.d=DOCS.d||{}}DOCS.at=Date.now();return DOCS.d}
+function docsOf(D,ch){return Object.entries(D?.[ch]||{}).filter(([,x])=>x&&x.u).sort((a,b)=>(a[1].at||0)-(b[1].at||0))}
+const docOk=u=>/^https?:\/\/[^\s]+$/i.test(String(u||"").trim());
+function docIc(u){u=String(u).toLowerCase();return/\.pdf(\?|$)/.test(u)?"📄":/docs\.google|\/document\//.test(u)?"📝":/slides|presentation|\.pptx?/.test(u)?"📽️":/drive\.google/.test(u)?"📁":/youtu/.test(u)?"▶️":"🔗"}
+function docRow(x){return`<a class="dcl" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer"><span class="ic">${docIc(x.u)}</span><div style="min-width:0"><b>${esc(x.t||"เอกสาร")}</b><small>${esc(x.u.replace(/^https?:\/\//,"").slice(0,60))}</small></div></a>`}
+/* นิสิต: เอกสารทุกบท */
+async function openDocs(back){openSheet(`<div class="sh"><h2>📎 เอกสารประกอบการสอน</h2><button id="dcBack">${back?"กลับ":"ปิด"}</button></div><p><span class="wait"></span> กำลังโหลด…</p>`);
+ const D=await docsLoad(true),chs=Object.keys(D).map(Number).filter(c=>docsOf(D,c).length).sort((a,b)=>b-a);
+ openSheet(`<div class="sh"><h2>📎 เอกสารประกอบการสอน</h2><button id="dcBack">${back?"กลับ":"ปิด"}</button></div>
+ ${chs.length?chs.map(c=>`<h3 class="dch">บทที่ ${c} · ${esc(CH_T[c]||"")}</h3>${docsOf(D,c).map(([,x])=>docRow(x)).join("")}`).join(""):`<p class="muted">อาจารย์ยังไม่ได้เพิ่มเอกสาร</p>`}
+ <p class="muted" style="font-size:12.5px">เอกสารเปิดในแท็บใหม่ ถ้าเปิดไม่ได้ ให้เข้าสู่ระบบบัญชี Google ของมหาวิทยาลัยในเบราว์เซอร์ก่อน</p>`);
+ $("dcBack").onclick=()=>back?back():closeSheet()}
+/* อาจารย์: จัดการลิงก์เอกสารรายบท */
+async function docsAdmin(selCh){const D=await docsLoad(true);const ch=+(selCh||store.get("sq.docCh")||4);
+ const L=docsOf(D,ch);
+ openSheet(`<div class="sh"><h2>📎 เอกสารประกอบการสอน</h2><button onclick="openSettings()">กลับ</button></div>
+ <p class="muted" style="margin-top:0">ใส่ลิงก์เอกสารรายบท เช่น PDF สไลด์ Google Drive หรือชุดใบงาน นิสิตเห็นในการ์ด “กิจกรรมในคาบเรียน” ของบทนั้น และในเมนู 📁 ผลการเรียนของฉัน ตั้งสิทธิ์ไฟล์ให้ “ทุกคนที่มีลิงก์ดูได้” ก่อน</p>
+ <div class="tbox"><label><span class="lbl">บท</span><select id="dcCh">${Array.from({length:12},(_,i)=>i+1).map(c=>`<option value="${c}"${c===ch?" selected":""}>บทที่ ${c} · ${esc(CH_T[c])} (${docsOf(D,c).length})</option>`).join("")}</select></label>
+  <label><span class="lbl">ชื่อเอกสาร</span><input id="dcT" maxlength="80" placeholder="เช่น สไลด์บทที่ 4 สัปดาห์ที่ 1"></label>
+  <label><span class="lbl">ลิงก์ (https://…)</span><input id="dcU" maxlength="600" placeholder="https://drive.google.com/…" autocomplete="off"></label>
+  <button class="pri big" id="dcAdd">➕ เพิ่มเอกสาร</button></div>
+ <h3 class="dch">เอกสารบทที่ ${ch} (${L.length})</h3>
+ ${L.length?L.map(([id,x])=>`<div class="row" style="gap:6px;align-items:center">${docRow(x).replace('class="dcl"','class="dcl" style="flex:1"')}<button class="ghost" data-dcdel="${id}" title="ลบ">🗑</button></div>`).join(""):`<p class="muted">ยังไม่มีเอกสารในบทนี้</p>`}`);
+ $("dcCh").onchange=()=>{store.set("sq.docCh",$("dcCh").value);docsAdmin(+$("dcCh").value)};
+ $("dcAdd").onclick=async()=>{const t=$("dcT").value.trim(),u=$("dcU").value.trim(),c=+$("dcCh").value;
+  if(!t){toast("ใส่ชื่อเอกสาร");return}if(!docOk(u)){toast("ลิงก์ต้องขึ้นต้นด้วย https://");return}
+  $("dcAdd").disabled=true;try{await DB.ref(`config/docs/${c}`).push({t:t.slice(0,80),u:u.slice(0,600),at:now()});toast("เพิ่มเอกสารแล้ว นิสิตเห็นทันที");docsAdmin(c)}catch(e){toast("บันทึกไม่ได้ ต้องเป็นบัญชีอาจารย์");$("dcAdd").disabled=false}};
+ document.querySelectorAll("[data-dcdel]").forEach(b=>b.onclick=async()=>{if(!confirm("ลบเอกสารนี้?"))return;try{await DB.ref(`config/docs/${ch}/${b.dataset.dcdel}`).remove();docsAdmin(ch)}catch(e){toast("ลบไม่ได้")}})}
+/* ใส่กล่องเอกสารในการ์ด “กิจกรรมในคาบเรียน” */
+async function docsInject(){const el=$("stActs");if(!el)return;const D=await docsLoad();const ch=V20ME?.open?.ch;
+ const old=$("stDocs");old&&old.remove();
+ const L=ch?docsOf(D,ch):[],any=Object.keys(D).some(c=>docsOf(D,c).length);if(!L.length&&!any)return;
+ el.insertAdjacentHTML("afterend",`<div id="stDocs">${L.length?`<h3 class="cls-sec" style="margin-top:10px">📎 เอกสารบทที่ ${ch}</h3>${L.map(([,x])=>docRow(x)).join("")}`:""}<button class="ghost" id="stDocAll" style="margin-top:6px">📎 เอกสารประกอบการสอนทุกบท</button></div>`);
+ $("stDocAll").onclick=()=>openDocs()}
+
+/* ---------- คะแนนรายกิจกรรม ---------- */
+const AC_T={team:"ทีม",ind:"รายบุคคล",ws:"ใบงาน",xt:"แบบทดสอบท้ายบท",ref:"สะท้อนคิด"};
+const fd=t=>t?new Date(t).toLocaleString("th-TH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
+const pp=v=>r1(v*50/120);   // คะแนนในบท → ร้อยละของรายวิชา (Active Learning 50 แบ่ง 12 บท บทละ 10)
+function acItems(X,ch){const m=X.mine||{},mk=X.mk||{},op=X.op||{},s=X.S.ch[ch]||{},pd=X.S.pend?.[ch]||{},L=[];
+ const pt=k=>s[k]?`${s[k][0]}/${s[k][1]}`:null;
+ const stOf=(k,opKey,done,wait)=>s[k]?["ได้คะแนนแล้ว","ok"]:wait?["รออาจารย์ตรวจ","wait"]:pd[k]||op[opKey]===true?[done?"ส่งแล้ว รอคำนวณ":"ยังไม่ได้ทำ",done?"wait":"low"]:op[opKey]==null?["ยังไม่เปิด","lock"]:["ปิดแล้ว","lock"];
+ if(ch===3){
+  const sm=m.s3;L.push({t:"Scope Market",k:"team",pt:pt("team"),st:stOf("team","s3",!!sm?.at),d:sm?.at?`ทีม ${esc(sm.team||"")} · คะแนนทีม ${sm.tot??"-"}/${typeof SM_T!=="undefined"?SM_T:44} · ส่งเมื่อ ${fd(sm.at)}`:s.team?"คะแนนทีมจากที่อาจารย์อัปเดต":"เกมทีม 3 รอบ · คะแนนทีมเต็ม 3"});
+  const g=m.g3;L.push({t:"Scope Guard",k:"ind",pt:pt("ind"),st:stOf("ind","g3",!!g),d:g?`ถูก ${g.ok}/30 · ขอบเขต ${g.parts?.r1??"-"}/12 · Requirement ${g.parts?.r2??"-"}/6 · คำขอเปลี่ยนแปลง ${g.parts?.r3??"-"}/6 · User story ${g.parts?.r4??"-"}/6 · ${fd(g.at)}`:"เกมรายบุคคล 4 รอบ 30 คะแนน"});
+  const w=m.w3,gr=mk.w3r,wait=!s.ws&&(w?.sub||op.w3!=null&&!gr);
+  L.push({t:"Quiz Workshop (40 นาที)",k:"ws",pt:pt("ws"),st:stOf("ws","w3",!!w?.sub,wait&&(w?.sub||false)),d:gr?`ทีม ${esc(gr.team||"")} · เกณฑ์ 10 คะแนน ${gr.raw??"-"}/10${gr.vis!=null?` (Vision ${gr.vis}/3 · User Story ${gr.sto}/4 · จัดลำดับ ${gr.pri}/3)`:""} → ใบงาน ${gr.tot}/3${gr.cm?`<div class="why" style="margin-top:4px">💬 ${esc(gr.cm)}</div>`:""}`:w?.sub?`ทีมส่งเมื่อ ${fd(w.sub)} · รออาจารย์ตรวจ`:"ใบงานทีม · คะแนนนับจากที่อาจารย์ตรวจ"});
+ }
+ if(ch===4){
+  const recs=Object.values(m.c4||{}),b=recs.reduce((a,x)=>!a||(+x.score||0)>(+a.score||0)?x:a,null);
+  L.push({t:"Critical Path Rush",k:"team",pt:pt("team"),st:stOf("team","c4",!!b),d:b?`ทีม ${esc(b.team||"")} · คะแนนทีม ${r1(+b.score||0)}/8${b.mine?` · คุณตอบเอง ${b.mine.ans} ข้อ ถูก ${b.mine.ok}`:""} · ${fd(b.at)}${recs.length>1?` · เล่น ${recs.length} ครั้ง ใช้ครั้งที่ดีที่สุด`:""}`:"เกมทีม WBS → CPM → PERT → Gantt → Poker"});
+  const l=m.l3;L.push({t:"แข่งกับเวลา",k:"ind",pt:pt("ind"),st:stOf("ind","l3",!!l),d:l?`ครั้งแรก ${l.first}% (ใช้คิดคะแนน) · ดีที่สุด ${l.best}% · เล่น ${l.att} ครั้ง · ${fd(l.at)}`:"เกมเดี่ยว 5 รอบ · คะแนนนับจากครั้งแรก"});
+  const ws=mk.ws?.[4];L.push({t:"ใบงานบทที่ 4 · แผนเวลาโครงงาน",k:"ws",pt:pt("ws"),st:s.ws?["ได้คะแนนแล้ว","ok"]:op[4]!=null?["รออาจารย์บันทึก","wait"]:["ยังไม่เปิด","lock"],d:ws!=null&&ws!==""?`อาจารย์บันทึก ${ws}/3`:"งานกลุ่มท้ายบท · อาจารย์บันทึกคะแนน"});
+ }
+ const x=m["x"+ch];L.push({t:"แบบทดสอบท้ายบท (5 ข้อ)",k:"xt",pt:pt("xt"),st:stOf("xt",ch,!!x),d:x?`ถูก ${x.ok}/${x.n} · ${fd(x.at)}${op[ch]===true?" · ดูเฉลยได้เมื่ออาจารย์ปิดแบบทดสอบ":""}`:"ตรวจอัตโนมัติ",rv:x&&op[ch]!==true?ch:null});
+ if(ch===3)L.push({t:"สะท้อนคิด 3-2-1",k:"ref",pt:null,st:m.w3x?.at?["ส่งแล้ว","ok"]:op.w3x===true?["ยังไม่ได้ทำ","low"]:["ไม่คิดคะแนน","lock"],d:m.w3x?.at?`ส่งเมื่อ ${fd(m.w3x.at)} · ไม่คิดคะแนน`:"ไม่คิดคะแนน"});
+ return L}
+async function openActScores(back,X){openSheet(`<div class="sh"><h2>🧾 คะแนนรายกิจกรรม</h2><button id="acBack">กลับ</button></div><p><span class="wait"></span> กำลังโหลด…</p>`);
+ X=X||await rpLoad();const S=X.S;
+ const chH=ch=>{const s=S.ch[ch],L=acItems(X,ch);
+  return`<div class="rpc"><div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap"><h3 class="rpt" style="margin:0">บทที่ ${ch} · ${esc(CH_T[ch])}</h3><span>${s?`<b class="pt" style="font-size:20px">${s.s}</b>/10 · คิดเป็น <b>${pp(s.s)}%</b> ของรายวิชา`:`<span class="muted">ยังไม่มีคะแนน</span>`}</span></div>
+  ${L.map(a=>`<div class="acx"><div class="hd"><div><b>${esc(a.t)}</b> <span class="tag">${AC_T[a.k]}</span></div><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span class="pt">${a.pt?a.pt+" คะแนน":a.k==="ref"?"":"–"}</span><span class="bdg ${a.st[1]}">${a.st[0]}</span></div></div><div class="dt">${a.d}</div>${a.rv?`<button class="ghost" style="margin-top:6px" data-acrv="${a.rv}">ดูคำตอบและเฉลย</button>`:""}</div>`).join("")}
+  ${s?.wsPending?`<p class="muted" style="font-size:12.5px;margin:4px 0 0">คะแนนบทนี้ยังไม่รวมใบงาน เพราะอาจารย์ยังไม่ได้บันทึก</p>`:""}</div>`};
+ openSheet(`<div class="sh"><h2>🧾 คะแนนรายกิจกรรม</h2><button id="acBack">กลับ</button></div>
+ <p class="muted" style="margin-top:0">คะแนนของคุณเองในแต่ละกิจกรรมที่ส่งแล้ว · บทละ 10 คะแนน (ทีม 3 · รายบุคคล 3 · ใบงาน 3 · แบบทดสอบท้ายบท 1) · 10 คะแนนในบท = ${pp(10)}% ของรายวิชา</p>
+ ${chH(4)}${chH(3)}
+ <p class="muted" style="font-size:12.5px">คะแนนเกมทีมและใบงานแสดงหลังอาจารย์อัปเดตคะแนน · ถ้าคะแนนไม่ตรงกับที่คาด แจ้งอาจารย์พร้อมภาพหน้าจอนี้</p>`);
+ $("acBack").onclick=()=>back?back():openMyRes();
+ document.querySelectorAll("[data-acrv]").forEach(b=>b.onclick=()=>reviewXt(+b.dataset.acrv))}
+
+/* ---------- วิเคราะห์ผลการเรียนและพัฒนาการรายบุคคล ---------- */
+function anData(X,A){const S=X.S,m=X.mine||{},op=X.op||{};
+ const chs=Object.keys(S.ch).map(Number).sort((a,b)=>a-b),trend=chs.map(c=>({c,s:S.ch[c].s}));
+ const comp={};for(const c of chs)for(const k of ["team","ind","ws","xt"]){const v=S.ch[c][k];if(v){comp[k]=comp[k]||[0,0];comp[k][0]+=v[0];comp[k][1]+=v[1]}}
+ const tags=Object.entries(tagAgg(m)).filter(([g,v])=>TAGS[g]&&v[1]>0).map(([g,v])=>({g,n:TAGS[g][0],ch:TAGS[g][1],tip:TAGS[g][2],p:Math.round(100*v[0]/v[1])})).sort((a,b)=>a.p-b.p);
+ const prac=Object.entries(m).filter(([k,v])=>/^l\d+$/.test(k)&&v&&v.first!=null).map(([k,v])=>({lv:+k.slice(1),...v}));
+ let opened=0,done=0;const todo=[];
+ for(let c=1;c<=12;c++)for(const g of chActs(c)){if(op[g.k]==null&&!(g.xt&&op[c]!=null))continue;opened++;if(actDone(g,m))done++;else if(actIsOpen(g,op)&&g.type!=="ref")todo.push({c,t:g.t})}
+ const n=A?.sum?.n,att=n?(n.present+n.late+n.absent?Math.round(100*(n.present+n.late)/(n.present+n.late+n.absent)):null):null;
+ const xs=Object.entries(m).filter(([k,v])=>/^x\d+$/.test(k)&&v?.n).map(([,v])=>v),xp=xs.length?Math.round(100*xs.reduce((a,v)=>a+v.ok/v.n,0)/xs.length):null;
+ return{S,chs,trend,comp,tags,prac,opened,done,todo,att,n,xp}}
+function anRecs(D){const R=[];
+ const w=D.tags.filter(t=>t.p<60)[0];if(w)R.push(`ทบทวนเรื่อง <b>${esc(w.n)}</b> (ได้ ${w.p}%) · ${esc(w.tip)}`);
+ const ce=Object.entries(D.comp).map(([k,v])=>[k,v[0]/v[1]]).sort((a,b)=>a[1]-b[1]);
+ if(ce.length>1&&ce[0][1]<0.7){const k=ce[0][0];R.push({team:"คะแนนงานทีมต่ำกว่างานประเภทอื่น ลองรับบทบาทที่ชัดในทีม และช่วยทีมตรวจคำตอบก่อนส่ง",ind:"คะแนนงานรายบุคคลต่ำกว่างานประเภทอื่น ทบทวนโหมดสอนหรือเนื้อหาในสไลด์ก่อนเล่นเกมเดี่ยว เพราะระบบนับครั้งแรก",ws:"คะแนนใบงานต่ำกว่างานประเภทอื่น อ่านความเห็นของอาจารย์ในคะแนนรายกิจกรรม แล้วใช้กับใบงานถัดไป",xt:"คะแนนแบบทดสอบท้ายบทต่ำกว่างานประเภทอื่น เปิดดูเฉลยหลังอาจารย์ปิดแบบทดสอบ และจดข้อที่ผิดไว้ทบทวน"}[k])}
+ if(D.todo.length)R.push(`ยังมีงานที่เปิดอยู่และยังไม่ได้ทำ ${D.todo.length} งาน: ${D.todo.slice(0,3).map(x=>`บทที่ ${x.c} ${esc(x.t)}`).join(" · ")}`);
+ if(D.att!=null&&D.att<80)R.push(`อัตราการเข้าเรียน ${D.att}% ต่ำกว่า 80% งานรายบุคคลของบทที่ขาดได้เพียง 75% และงานกลุ่มไม่ได้คะแนน`);
+ const t=D.trend;if(t.length>=2&&t[t.length-1].s<t[t.length-2].s-1)R.push(`คะแนนบทที่ ${t[t.length-1].c} ลดลงจากบทที่ ${t[t.length-2].c} (${t[t.length-2].s} → ${t[t.length-1].s}) ลองดูว่ากิจกรรมใดของบทล่าสุดที่ยังขาดหรือได้น้อย`);
+ const p=D.prac.find(x=>x.att<2&&x.first<80);if(p)R.push(`ด่านแข่งกับเวลา (บทที่ 4) ได้ครั้งแรก ${p.first}% เล่นซ้ำเพื่อฝึกได้โดยไม่กระทบคะแนน`);
+ if(!R.length)R.push("ผลการเรียนสม่ำเสมอดี รักษาจังหวะนี้ไว้ และส่งงานของบทถัดไปให้ครบตั้งแต่ในคาบ");
+ return R.slice(0,4)}
+function anBar(label,p,sub){return`<div class="anb"><span>${label}</span><div class="tr"><i class="${p<60?"lo":""}" style="width:${Math.max(0,Math.min(100,p))}%"></i><s></s></div><span class="v">${p}%</span>${sub?`<span></span><span class="muted" style="font-size:12px;grid-column:2/4;margin-top:-4px">${sub}</span>`:""}</div>`}
+function anTrendSvg(t){if(!t.length)return`<p class="muted">ยังไม่มีคะแนนรายบท</p>`;
+ const W=Math.max(320,t.length*72),H=190,b=24,top=18,bw=40,sx=i=>36+i*((W-60)/Math.max(1,t.length-1||1))-(t.length===1?0:0);
+ const y=v=>top+(H-top-b)*(1-v/10),X=i=>t.length===1?W/2:40+i*(W-80)/(t.length-1);
+ const grid=[0,6,10].map(v=>`<line x1="20" x2="${W-10}" y1="${y(v)}" y2="${y(v)}" stroke="${v===6?"#98a2b3":"#e4e7ec"}" stroke-dasharray="${v===6?"4 4":""}"/><text x="4" y="${y(v)+4}" font-size="11" fill="#667085">${v}</text>`).join("");
+ const bars=t.map((d,i)=>`<rect x="${X(i)-bw/2}" y="${y(d.s)}" width="${bw}" height="${y(0)-y(d.s)}" rx="4" fill="${d.s<6?"#e8892b":"#2f6fd6"}"><title>บทที่ ${d.c}: ${d.s}/10</title></rect><text x="${X(i)}" y="${y(d.s)-5}" text-anchor="middle" font-size="12" font-weight="700" fill="#1d2939">${d.s}</text><text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="#475467">บท ${d.c}</text>`).join("");
+ return`<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;min-width:280px" role="img" aria-label="คะแนนรายบทเต็ม 10">${grid}${bars}</svg></div>`}
+async function openAnalytics(back){openSheet(`<div class="sh"><h2>📈 วิเคราะห์ผลการเรียน</h2><button id="anBack">กลับ</button></div><p><span class="wait"></span> กำลังวิเคราะห์…</p>`);
+ const X=await rpLoad();let A=V20ME;if(!A){try{A=await fnCall("myAttendance",{})}catch(e){}}
+ const D=anData(X,A),R=anRecs(D),t=D.trend;
+ const dev=t.length>=2?(()=>{const a=t[t.length-1],b=t[t.length-2],d=r1(a.s-b.s);return d>0?`ดีขึ้น +${d} จากบทที่ ${b.c}`:d<0?`ลดลง ${-d} จากบทที่ ${b.c}`:`เท่ากับบทที่ ${b.c}`})():t.length?"มีคะแนน 1 บท":"–";
+ const compH=Object.entries(D.comp).map(([k,v])=>anBar(AC_T[k],Math.round(100*v[0]/v[1]),`${r1(v[0])}/${v[1]} คะแนน`)).join("")||`<p class="muted">ยังไม่มีข้อมูล</p>`;
+ const strong=D.tags.filter(x=>x.p>=80).sort((a,b)=>b.p-a.p),weak=D.tags.filter(x=>x.p<60);
+ const tagH=D.tags.length?[...D.tags].sort((a,b)=>b.p-a.p).map(x=>anBar(esc(x.n),x.p,`บทที่ ${x.ch}`)).join(""):`<p class="muted">ทำแบบทดสอบท้ายบทหรือเกมรายบุคคลก่อน ระบบจึงวิเคราะห์ทักษะได้</p>`;
+ const pracH=D.prac.length?D.prac.map(p=>`<div class="acx"><div class="hd"><b>ด่านที่ ${p.lv}${p.lv===3?" · แข่งกับเวลา (บทที่ 4)":""}</b><span class="pt">${p.first}% → ${p.best}%</span></div><div class="dt">ครั้งแรก ${p.first}% (ใช้คิดคะแนน) · ดีที่สุด ${p.best}% ${p.best>p.first?`· พัฒนาขึ้น +${p.best-p.first}%`:""} · เล่น ${p.att} ครั้ง</div></div>`).join(""):`<p class="muted">ยังไม่มีด่านที่เล่น</p>`;
+ openSheet(`<div class="rph"><div><div class="rpk0">${esc(X.name)} · ${esc(X.sid)} · ข้อมูล ณ ${new Date().toLocaleDateString("th-TH")}</div><h2 style="margin:2px 0 0">วิเคราะห์ผลการเรียนและพัฒนาการ</h2></div><div class="row" style="gap:6px;flex-wrap:nowrap"><button id="anPdf">ส่งออก PDF</button><button id="anBack">กลับ</button></div></div>
+ <div class="acsum">
+  <div><div class="muted" style="font-size:12.5px">ร้อยละจากงานที่ประเมินแล้ว</div><b>${D.S.pct==null?"–":D.S.pct.toFixed(1)+"%"}</b><div class="muted" style="font-size:12px">${D.S.earned}/${D.S.possible} คะแนน</div></div>
+  <div><div class="muted" style="font-size:12.5px">ส่งงานแล้ว</div><b>${D.done}/${D.opened}</b><div class="muted" style="font-size:12px">ของงานที่อาจารย์เปิด</div></div>
+  <div><div class="muted" style="font-size:12.5px">การเข้าเรียน</div><b>${D.att==null?"–":D.att+"%"}</b><div class="muted" style="font-size:12px">${D.att!=null?`มา ${D.n.present} · สาย ${D.n.late} · ขาด ${D.n.absent}`:"ยังไม่มีคาบที่ปิด"}</div></div>
+  <div><div class="muted" style="font-size:12.5px">แบบทดสอบท้ายบทเฉลี่ย</div><b>${D.xp==null?"–":D.xp+"%"}</b></div>
+ </div>
+ <div class="rpc"><div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap"><h3 class="rpt" style="margin:0">พัฒนาการรายบท (เต็ม 10)</h3><b>${dev}</b></div>${anTrendSvg(t)}<p class="muted" style="font-size:12px;margin:2px 0 0">เส้นประคือเกณฑ์ 6/10 (60%) · แท่งสีส้มคือบทที่ต่ำกว่าเกณฑ์${t.filter(x=>D.S.ch[x.c]?.wsPending).length?` · บทที่ ${t.filter(x=>D.S.ch[x.c]?.wsPending).map(x=>x.c).join(", ")} ยังไม่รวมคะแนนใบงาน`:""}</p></div>
+ <div class="rpc"><h3 class="rpt">คะแนนตามประเภทงาน</h3>${compH}</div>
+ <div class="rpc"><h3 class="rpt">ทักษะรายเรื่อง</h3>${strong.length||weak.length?`<p style="margin:4px 0 8px">${strong.length?`จุดแข็ง: <b>${strong.slice(0,2).map(x=>esc(x.n)).join(", ")}</b>`:""}${strong.length&&weak.length?" · ":""}${weak.length?`ควรพัฒนา: <b>${weak.slice(0,2).map(x=>esc(x.n)).join(", ")}</b>`:""}</p>`:""}${tagH}</div>
+ <div class="rpc"><h3 class="rpt">การฝึกซ้ำ</h3>${pracH}</div>
+ <div class="rpc"><h3 class="rpt">ข้อเสนอแนะสำหรับคุณ</h3>${R.map(r=>`<div class="anrec">${r}</div>`).join("")}${D.todo.length?`<button class="pri" style="margin-top:8px" onclick="closeSheet();openXt()">ไปทำงานที่ค้าง</button>`:""}</div>
+ <p class="muted" style="font-size:12px">วิเคราะห์จากคะแนนของคุณเองเท่านั้น ไม่เทียบกับเพื่อน · อัปเดตทุกครั้งที่มีงานใหม่หรืออาจารย์อัปเดตคะแนน</p>`);
+ $("anBack").onclick=()=>back?back():openMyRes();
+ $("anPdf").onclick=()=>{let pa=$("printArea");if(!pa){pa=document.createElement("div");pa.id="printArea";document.body.appendChild(pa)}pa.innerHTML=`<div class="rpprint">${$("sheetBody").innerHTML}</div>`;pa.querySelectorAll("button").forEach(b=>b.remove());window.print()}}
+
+/* ---------- เชื่อมเข้ากับเมนูเดิม ---------- */
+(function(){
+ const _omr=openMyRes;openMyRes=async function(){await _omr.apply(this,arguments);const h=$("mrAtt");if(!h)return;
+  h.insertAdjacentHTML("beforebegin",`<button class="st-res" id="mrAct"><span>🧾</span><div><b>คะแนนรายกิจกรรม</b><small>บทที่ 3 และ 4 · ทุกกิจกรรมที่ส่งแล้ว</small></div></button>
+  <button class="st-res" id="mrAn"><span>📈</span><div><b>วิเคราะห์ผลการเรียนและพัฒนาการ</b><small>พัฒนาการรายบท · ทักษะ · ข้อเสนอแนะ</small></div></button>`);
+  h.insertAdjacentHTML("afterend",`<button class="st-res" id="mrDocs"><span>📎</span><div><b>เอกสารประกอบการสอน</b><small>สไลด์ ใบงาน และเอกสารของทุกบท</small></div></button>`);
+  $("mrAct").onclick=()=>openActScores();$("mrAn").onclick=()=>openAnalytics();$("mrDocs").onclick=()=>openDocs(openMyRes)};
+ const _os=openSettings;openSettings=function(){_os.apply(this,arguments);const d=$("sgDemo");if(!d||$("sgDocs"))return;
+  d.insertAdjacentHTML("beforebegin",`<button class="st-res" id="sgDocs"><span>📎</span><div><b>เอกสารประกอบการสอน</b><small>ลิงก์สไลด์ ใบงาน เอกสาร แยกตามบท · นิสิตเห็นทันที</small></div></button>`);
+  $("sgDocs").onclick=()=>docsAdmin()};
+ const _sa=stActs;stActs=async function(){await _sa.apply(this,arguments);try{await docsInject()}catch(e){}};
+})();
 
 /* ---------- chapter 3 team game: Scope Market (one device per team · portfolio/{uid}/s3 · team score 3) ---------- */
 const SM_F=[{k:"ck",n:"ลงชื่อเข้าชั้นเรียนผ่านบีคอน",c:5,v:5},{k:"rp",n:"รายงานการเข้าเรียนสำหรับอาจารย์",c:3,v:4,p:"ck"},{k:"ev",n:"แจ้งกิจกรรมเมื่อเข้าใกล้บีคอน",c:5,v:3,note:"ลดความเสี่ยง: พิสูจน์ว่าบีคอนทำงานกับ LINE"},
