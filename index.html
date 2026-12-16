@@ -3302,6 +3302,56 @@ renderStudent=function(app){_v21rs(app);if(!AUTH.u||!AUTH.prof?.sid||!$("stClass
  $("bnTeam").onclick=()=>{mark("bnTeam");closeSheet();const d=$("cd")?.closest("details");if(d){d.open=true;go(d);setTimeout(()=>{try{$("cd").focus()}catch(e){}},350)}}};
 })();
 
+/* ===== v21: นำเข้าผลร่างจาก AI ในหน้าตรวจ Quiz Workshop บทที่ 3 =====
+   ไฟล์ JSON {kind:"sq-ai-draft",task:"w3",teams:{<uid>:{team,scores:{vis,sto,pri},cm,notes:{vis,sto,pri},conf,flags}}}
+   กรอกคะแนนและข้อเสนอแนะลงฟอร์มเดิมเท่านั้น ไม่บันทึกเอง อาจารย์ตรวจทานแล้วกด "บันทึกให้ทั้งทีม" ทีละทีม
+   ร่างเก็บใน localStorage ของเครื่องอาจารย์ (sq.aidraft.w3) จึงยังอยู่เมื่อเปิดหน้าตรวจใหม่ */
+(function(){
+const KEY="sq.aidraft.w3";
+const RN={vis:"Vision",sto:"User Story",pri:"การจัดลำดับ"};
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){return null}};
+const save=d=>{try{d?localStorage.setItem(KEY,JSON.stringify(d)):localStorage.removeItem(KEY)}catch(e){}};
+function apply(D){if(!D||!D.teams)return 0;let n=0;
+ for(const [uid,t] of Object.entries(D.teams)){const inp=document.querySelectorAll(`[data-w3g^="${CSS.escape(uid)}|"]`);if(!inp.length)continue;
+  const card=inp[0].closest(".tbox");if(!card||card.querySelector(".v21ai"))continue;
+  const saved=[...inp].some(i=>i.value!=="");
+  if(!saved){inp.forEach(i=>{const k=i.dataset.w3g.split("|")[1];if(t.scores&&t.scores[k]!=null){i.value=t.scores[k];i.style.background="#FFF6EE";i.style.borderColor="#C2560F"}});
+   const cm=card.querySelector(`[data-w3cm="${CSS.escape(uid)}"]`);if(cm&&!cm.value&&t.cm){cm.value=t.cm;cm.style.background="#FFF6EE"}}
+  const raw=Object.values(t.scores||{}).reduce((a,b)=>a+(+b||0),0);
+  const low=(t.conf!=null&&t.conf<0.6)||(t.flags||[]).length;
+  card.insertAdjacentHTML("beforeend",`<div class="v21ai" style="margin-top:8px;padding:10px 12px;border-radius:10px;background:#FFF6EE;border:1px solid #F2C9A8;font-size:13px">
+   <b style="color:#9A4108">🤖 ร่างจาก AI ${saved?"(ทีมนี้มีคะแนนที่บันทึกไว้แล้ว ไม่ได้กรอกทับ)":"· ยังไม่บันทึก"}</b> · รวม ${Math.round(raw*100)/100}/10 → ${Math.round(raw*30)/100}/3${t.conf!=null?` · ความมั่นใจ ${t.conf}`:""}${low?` · <b style="color:#9A4108">ควรตรวจละเอียด</b>`:""}
+   ${Object.entries(t.notes||{}).map(([k,v])=>`<div style="margin-top:4px"><b>${esc(RN[k]||k)} ${t.scores?.[k]??"–"}</b> · ${esc(v)}</div>`).join("")}
+   ${(t.flags||[]).length?`<div style="margin-top:4px;color:#9A4108">⚠️ ${t.flags.map(esc).join(" · ")}</div>`:""}
+   <div class="muted" style="margin-top:4px">ปรับคะแนนหรือข้อเสนอแนะได้ แล้วกด “บันทึกให้ทั้งทีม” เพื่อยืนยัน</div></div>`);n++}
+ return n}
+function bar(){const sh=document.querySelector("#sheet:not([hidden]) .sh");if(!sh||!/Quiz Workshop บทที่ 3/.test(sh.textContent)||document.getElementById("v21aiBar"))return;
+ const D=load();
+ sh.insertAdjacentHTML("afterend",`<div id="v21aiBar" class="tbox" style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-left:4px solid #C2560F">
+  <div style="flex:1 1 260px;font-size:13.5px"><b>🤖 ผลร่างจาก AI</b><div class="muted" style="font-size:12.5px">${D?`โหลดไว้ ${Object.keys(D.teams||{}).length} ทีม${D.created?` · สร้าง ${esc(D.created)}`:""} · ช่องสีส้มคือค่าจาก AI ที่ยังไม่บันทึก`:"นำเข้าไฟล์ JSON ที่ได้จาก Claude เพื่อกรอกคะแนนร่าง ระบบยังไม่บันทึกจนกว่าอาจารย์กดบันทึก"}</div></div>
+  <label class="btnlink" style="cursor:pointer"><input type="file" id="v21aiFile" accept=".json,application/json" hidden>📂 นำเข้าไฟล์ JSON</label>
+  ${D?`<button class="ghost" id="v21aiClr">ล้างร่าง AI</button>`:""}</div>`);
+ $("v21aiFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.kind!=="sq-ai-draft"||d.task!=="w3"||!d.teams)throw new Error("ไม่ใช่ไฟล์ร่าง Quiz Workshop บทที่ 3");save(d);document.querySelectorAll(".v21ai").forEach(x=>x.remove());$("v21aiBar").remove();bar();toast(`กรอกคะแนนร่างให้ ${apply(d)} ทีม · ยังไม่บันทึก`)}catch(err){toast("นำเข้าไม่ได้: "+err.message)}};
+ if($("v21aiClr"))$("v21aiClr").onclick=()=>{save(null);toast("ล้างร่าง AI แล้ว");w3Class()};
+ if(D)apply(D)}
+const _w3c=w3Class;
+w3Class=async function(){const r=await _w3c.apply(this,arguments);try{bar()}catch(e){console.error(e)}return r};
+})();
+
+/* ===== v21: คะแนนบทที่ 3 นับเฉพาะ Quiz Workshop (3) + Exit ticket (1) = 4 ส่วน → แปลงเป็นคะแนนบทเต็ม 10 =====
+   ใบงาน 3/4 ของบท · Exit ticket 1/4 ของบท · ไม่นับ Scope Market (งานทีม) และเกมรายบุคคลบทที่ 3 */
+(function(){
+const _cs=chScore;
+chScore=function(ch,uid,sid,C){
+ if(ch!==3)return _cs.apply(this,arguments);
+ const P={},PD={};
+ const ws=C.mk[sid]?.ws?.[3];if(ws!=null&&ws!=="")P.ws=[Math.max(0,Math.min(3,+ws)),3];
+ if(C.op[3]!=null){const x=uid?C.pf[uid]?.x3:null;if(x&&x.n)P.xt=[x.ok/x.n,1];else if(C.op[3]===true)PD.xt=1;else P.xt=[0,1]}
+ if(Object.keys(PD).length)(C.pend=C.pend||{})[3]=PD;
+ let e=0,a=0;for(const k in P){e+=P[k][0];a+=P[k][1]}if(!a)return null;
+ const out={s:r1(10*e/a)};for(const k in P)out[k]=[r1(P[k][0]),P[k][1]];if(C.op[3]!=null&&!P.ws)out.wsPending=1;return out};
+})();
+
 try{authInit()}catch(e){console.error(e)}
 try{const qp=new URLSearchParams(location.search);const dm=qp.get("demo");if(qp.get("teach"))startTeach();else if(dm)startDemo(dm);else render()}catch(e){render()}
 </script>
