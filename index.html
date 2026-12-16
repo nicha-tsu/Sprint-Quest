@@ -1086,7 +1086,7 @@ function chScore(ch,uid,sid,C){const mod=GAMECH[ch],P={},PD={};
  let e=0,a=0;for(const k in P){e+=P[k][0];a+=P[k][1]}if(!a)return null;
  const out={s:r1(10*e/a)};for(const k in P)out[k]=[r1(P[k][0]),P[k][1]];if(C.op[ch]!=null&&!P.ws)out.wsPending=1;return out}
 function summaryV19(uid,sid,C){const ch={};let earned=0,possible=0;C.pend={};
- for(let c=1;c<=12;c++){const s=chScore(c,uid,sid,C);if(s){ch[c]=s;earned+=s.s*50/120;possible+=50/12}}
+ for(let c=1;c<=12;c++){const s=chScore(c,uid,sid,C);if(s){ch[c]=s;earned+=s.s*chW(c)/10;possible+=chW(c)}}
  const al=[r1(earned),r1(possible)];const oth={};
  for(const [k,,mx] of OTHERS){const v=C.mk[sid]?.[k];if(v!=null&&v!==""){const x=Math.max(0,Math.min(mx,+v));oth[k]=x;earned+=x;possible+=mx}}
  const pct=possible?100*earned/possible:null;return{at:Date.now(),ch,pend:C.pend,al,oth,earned:r1(earned),possible:r1(possible),pct:pct==null?null:r1(pct),grade:pct==null?"-":gradeOf(pct)}}
@@ -1490,7 +1490,7 @@ function attAdj(s,st){if(!s||!st||st==="present"||st==="late")return s;const o={
  let e=0,a=0;for(const k of ["team","ind","ws","xt"])if(o[k]){e+=o[k][0];a+=o[k][1]}if(!a)return null;o.s=r1(10*e/a);return o}
 function summary(uid,sid,C){const ch={};let earned=0,possible=0;C.pend={};const W=V20.W;
  const self=sid&&sid===AUTH.prof?.sid&&V20ME;const AC=C.attCh?.[sid]||(self?V20ME.ch:null)||{};
- for(let c=1;c<=12;c++){const s=attAdj(chScore(c,uid,sid,C),AC[c]);if(s){ch[c]=s;earned+=s.s*W.al/120;possible+=W.al/12}}
+ for(let c=1;c<=12;c++){const s=attAdj(chScore(c,uid,sid,C),AC[c]);if(s){ch[c]=s;earned+=s.s*chW(c)/10;possible+=chW(c)}}
  const al=[r1(earned),r1(possible)];const oth={};
  for(const [k,,mx] of OTHERS){const v=C.mk[sid]?.[k];if(v!=null&&v!==""){const x=Math.max(0,Math.min(mx,+v));oth[k]=x;earned+=x;possible+=mx}}
  const AS=C.attSum?.[sid]||(self?V20ME.sum:null);
@@ -1744,7 +1744,7 @@ function lvStats(S,op){const out=LV.map(l=>{if(l.cap){const v=S.oth?.cap;return{
  out.forEach((o,i)=>{o.st=(i===cur||(o.open&&!o.has))?"play":(o.has&&i<cur)?(o.pct>=60?"pass":"low"):(i<cur?"skip":"lock")});
  const wk=Math.max(0,...Object.keys(S.ch).map(Number),...Object.keys(op||{}).filter(k=>/^\d+$/.test(k)&&op[k]===true).map(Number));return{out,cur,wk}}
 function gainOf(S,c,k){const s=S.ch[c];let av=0,E=0;if(s)for(const q of ["team","ind","ws","xt"])if(s[q]){av+=s[q][1];E+=s[q][0]}
- if(s&&s[k])return r1((s[k][1]-s[k][0])/av*10*50/120);const w=S.pend?.[c]?.[k];if(!w)return null;return s?r1(((E+w)/(av+w)*10-s.s)*50/120):r1(50/12)}
+ if(s&&s[k])return r1((s[k][1]-s[k][0])/av*chW(c));const w=S.pend?.[c]?.[k];if(!w)return null;return s?r1(((E+w)/(av+w)*10-s.s)*chW(c)/10):r1(chW(c))}
 function missions(S,mine,op,tags){const L=[];
  if(op?.s3===true&&!mine?.s3?.at)L.push({lv:"L2",gain:gainOf(S,3,"team"),t:"เล่น Scope Market กับทีม · เลือกขอบเขตภายใต้ความเร็วที่จำกัด",m:"เกมทีม 3 รอบ · ประมาณ 20 นาที · ตัวช่วย: เฉลยประเภทเหตุการณ์ทันที",go:"openSM()"});
  if(op?.w3===true&&!mine?.w3?.sub)L.push({lv:"L2",gain:gainOf(S,3,"ws"),t:"ทำ Workshop บทที่ 3 · 4 สถานี (Vision → Story → AC → MoSCoW) กับทีม",m:"ใบงานทีม 3 คะแนน · ประมาณ 60 นาที · ตัวช่วย: ตรวจทานเบื้องต้นอัตโนมัติ",go:"openW3()"});
@@ -3338,18 +3338,61 @@ const _w3c=w3Class;
 w3Class=async function(){const r=await _w3c.apply(this,arguments);try{bar()}catch(e){console.error(e)}return r};
 })();
 
-/* ===== v21: คะแนนบทที่ 3 นับเฉพาะ Quiz Workshop (3) + Exit ticket (1) = 4 ส่วน → แปลงเป็นคะแนนบทเต็ม 10 =====
-   ใบงาน 3/4 ของบท · Exit ticket 1/4 ของบท · ไม่นับ Scope Market (งานทีม) และเกมรายบุคคลบทที่ 3 */
+/* ===== v21: คะแนนเก็บตามน้ำหนักรายบท + นับเฉพาะกิจกรรมที่เก็บคะแนนจริง + แสดงที่มาของคะแนนให้นิสิต =====
+   น้ำหนักรายบท (ร้อยละของรายวิชา) ตามตาราง Workshop / Lab ของอาจารย์ รวม 52
+   บทที่ 1–3 นับเฉพาะกิจกรรมที่เก็บคะแนนจริง (CH_PARTS) ไม่มีคะแนนใบงานในบทเหล่านี้ = 0
+   บทอื่นคิดแบบเดิม (ทีม 3 · รายบุคคล 3 · ใบงาน 3 · Exit ticket) แล้วคูณน้ำหนักของบท */
+const CH_W={1:3,2:3,3:5,4:8,5:5,6:5,7:4,8:5,9:4,10:4,11:4,12:2};
+function chW(c){return CH_W[c]!=null?CH_W[c]:((typeof V20!=="undefined"&&+V20.W?.al)||50)/12}
+const CH_PARTS={1:{ws:3},2:{ws:3},3:{ws:3,xt:1}};
+const CH_ACT={1:"Sprint Quest 1",2:"Think-Pair-Share",3:"Product Vision Statement (Quiz Workshop)"};
+const q2=x=>Math.round(x*100)/100,q3=x=>Math.round(x*1000)/1000;
+const PNAME={team:"งานทีม",ind:"งานรายบุคคล",ws:"ใบงาน",xt:"Exit ticket"};
 (function(){
 const _cs=chScore;
-chScore=function(ch,uid,sid,C){
- if(ch!==3)return _cs.apply(this,arguments);
- const P={},PD={};
- const ws=C.mk[sid]?.ws?.[3];if(ws!=null&&ws!=="")P.ws=[Math.max(0,Math.min(3,+ws)),3];
- if(C.op[3]!=null){const x=uid?C.pf[uid]?.x3:null;if(x&&x.n)P.xt=[x.ok/x.n,1];else if(C.op[3]===true)PD.xt=1;else P.xt=[0,1]}
- if(Object.keys(PD).length)(C.pend=C.pend||{})[3]=PD;
- let e=0,a=0;for(const k in P){e+=P[k][0];a+=P[k][1]}if(!a)return null;
- const out={s:r1(10*e/a)};for(const k in P)out[k]=[r1(P[k][0]),P[k][1]];if(C.op[3]!=null&&!P.ws)out.wsPending=1;return out};
+chScore=function(ch,uid,sid,C){const pt=CH_PARTS[ch];if(!pt)return _cs.apply(this,arguments);
+ const P={};
+ if(pt.ws){const v=C.mk[sid]?.ws?.[ch];P.ws=[v!=null&&v!==""?Math.max(0,Math.min(pt.ws,+v)):0,pt.ws]}
+ if(pt.xt){const x=uid?C.pf[uid]?.["x"+ch]:null;P.xt=[x&&x.n?pt.xt*x.ok/x.n:0,pt.xt]}
+ let e=0,a=0;for(const k in P){e+=P[k][0];a+=P[k][1]}
+ const out={s:q2(10*e/a)};for(const k in P)out[k]=[q3(P[k][0]),P[k][1]];return out};
+
+/* ร้อยละที่ได้ของบท และคำอธิบายที่มา */
+function chParts(c,s){const pt=CH_PARTS[c]||{team:3,ind:3,ws:3,xt:4};return Object.keys(pt).filter(k=>s&&s[k])}
+function chPct(c,s){if(!s)return 0;const ks=chParts(c,s);let e=0,a=0;for(const k of ks){e+=s[k][0];a+=s[k][1]}return a?e/a*chW(c):0}
+function chHow(c,s){if(!s)return"";const w=chW(c),ks=chParts(c,s),a=ks.reduce((t,k)=>t+s[k][1],0),e=ks.reduce((t,k)=>t+s[k][0],0),per=a?w/a:0;
+ return`<div class="tbox" style="margin:8px 0 6px;font-size:13.5px;line-height:1.7;border-left:4px solid var(--accent2)">
+ <b>ที่มาของคะแนน</b> · บทนี้มีน้ำหนัก <b>${q2(w)}%</b> ของรายวิชา
+ <div>นับ ${ks.map(k=>`${PNAME[k]} (เต็ม ${s[k][1]})`).join(" + ")} = ${q3(a)} คะแนน · 1 คะแนน = ${q2(w)} ÷ ${q3(a)} = ${q3(per)}%</div>
+ <div>ของคุณ: ${ks.map(k=>`${PNAME[k]} ${s[k][0]}/${s[k][1]}`).join(" + ")} = ${q3(e)}/${q3(a)} → ${q3(e)} × ${q3(per)} = <b>${q2(e*per)}%</b></div>
+ ${s.abs?`<div style="color:#9A4108">ปรับตามการเข้าเรียน: ${s.abs==="absent"?"ขาดเรียน (ใบงานกลุ่ม 0 · งานเดี่ยวคิด 75%)":"ลา (ไม่นับใบงานกลุ่ม)"}</div>`:""}
+ ${CH_PARTS[c]?`<div class="muted" style="font-size:12.5px">กิจกรรมอื่นในบทนี้ห้องไม่ได้เล่น จึงไม่นำมาคิดคะแนน</div>`:""}</div>`}
+
+function acItemsV21(X,c){const pt=CH_PARTS[c];let L=[];try{L=acItems(X,c)}catch(e){L=[]}
+ if(!pt)return L;const s=X.S.ch[c]||{},mk=X.mk||{},v=mk.ws?.[c],has=v!=null&&v!=="";
+ L=L.map(a=>pt[a.k]||a.k==="ref"?a:{...a,pt:null,st:["ไม่คิดคะแนน","lock"],d:`${a.d} · <b>ไม่นำมาคิดคะแนนในบทนี้</b>`,rv:null});
+ if(pt.ws){const i=L.findIndex(a=>a.k==="ws");const it={t:`ใบงานบทที่ ${c} · ${CH_ACT[c]}`,k:"ws",pt:s.ws?`${s.ws[0]}/${s.ws[1]}`:null,
+  st:has?["ได้คะแนนแล้ว","ok"]:["ไม่มีคะแนนใบงาน (นับ 0)","low"],d:has?`อาจารย์บันทึก ${v}/3`:"ไม่พบคะแนนใบงานของคุณในบทนี้ หากส่งงานแล้ว แจ้งอาจารย์"};
+  if(i<0)L.unshift(it);else{if(has)L[i]={...L[i],t:it.t};else L[i]={...L[i],...it}}}
+ return L}
+
+openActScores=async function(back,X){openSheet(`<div class="sh"><h2>🧾 คะแนนเก็บรายบท</h2><button id="acBack">กลับ</button></div><p><span class="wait"></span> กำลังโหลด…</p>`);
+ X=X||await rpLoad();const S=X.S,chs=Object.keys(S.ch||{}).map(Number).sort((a,b)=>a-b);
+ const tw=chs.reduce((t,c)=>t+chW(c),0),tg=chs.reduce((t,c)=>t+chPct(c,S.ch[c]),0);
+ const tbl=chs.length?`<table class="tt" style="width:100%;border-collapse:collapse;margin:6px 0 10px"><tr><th style="text-align:left">บท</th><th>น้ำหนัก</th><th>คะแนนบท</th><th>ได้</th></tr>
+  ${chs.map(c=>`<tr><td>บทที่ ${c} · ${esc(CH_T[c]||"")}</td><td style="text-align:center">${q2(chW(c))}%</td><td style="text-align:center">${S.ch[c].s}/10</td><td style="text-align:center"><b>${q2(chPct(c,S.ch[c]))}%</b></td></tr>`).join("")}
+  <tr style="font-weight:700"><td>รวมที่ประเมินแล้ว</td><td style="text-align:center">${q2(tw)}%</td><td></td><td style="text-align:center">${q2(tg)}%</td></tr></table>`:`<p class="muted">ยังไม่มีคะแนนเก็บ</p>`;
+ const chH=c=>{const s=S.ch[c],L=acItemsV21(X,c);
+  return`<div class="rpc"><div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap"><h3 class="rpt" style="margin:0">บทที่ ${c} · ${esc(CH_T[c]||"")}</h3><span>${s?`<b class="pt" style="font-size:20px">${s.s}</b>/10 · คิดเป็น <b>${q2(chPct(c,s))}%</b> ของรายวิชา (จาก ${q2(chW(c))}%)`:`<span class="muted">ยังไม่มีคะแนน</span>`}</span></div>
+  ${chHow(c,s)}
+  ${L.map(a=>`<div class="acx"><div class="hd"><div><b>${esc(a.t)}</b> <span class="tag">${AC_T[a.k]||""}</span></div><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span class="pt">${a.pt?a.pt+" คะแนน":"–"}</span><span class="bdg ${a.st[1]}">${a.st[0]}</span></div></div><div class="dt">${a.d}</div>${a.rv?`<button class="ghost" style="margin-top:6px" data-acrv="${a.rv}">ดูคำตอบและเฉลย</button>`:""}</div>`).join("")}
+  ${s?.wsPending?`<p class="muted" style="font-size:12.5px;margin:4px 0 0">คะแนนบทนี้ยังไม่รวมใบงาน เพราะอาจารย์ยังไม่ได้บันทึก</p>`:""}</div>`};
+ openSheet(`<div class="sh"><h2>🧾 คะแนนเก็บรายบท</h2><button id="acBack">กลับ</button></div>
+ <p class="muted" style="margin-top:0">แต่ละบทมีน้ำหนักตามตาราง Workshop / Lab ของรายวิชา · คะแนนบทเต็ม 10 คูณน้ำหนักของบท · นับเฉพาะกิจกรรมที่เก็บคะแนนจริง</p>
+ ${tbl}${chs.slice().reverse().map(chH).join("")}
+ <p class="muted" style="font-size:12.5px">ถ้าคะแนนไม่ตรงกับที่คาด แจ้งอาจารย์พร้อมภาพหน้าจอนี้</p>`);
+ $("acBack").onclick=()=>back?back():openMyRes();
+ document.querySelectorAll("[data-acrv]").forEach(b=>b.onclick=()=>reviewXt(+b.dataset.acrv))};
 })();
 
 try{authInit()}catch(e){console.error(e)}
