@@ -3395,6 +3395,88 @@ openActScores=async function(back,X){openSheet(`<div class="sh"><h2>🧾 คะ�
  document.querySelectorAll("[data-acrv]").forEach(b=>b.onclick=()=>reviewXt(+b.dataset.acrv))};
 })();
 
+/* ===== v21: ผลลัพธ์การเรียนรู้รายบท (LLO) + ข้อเสนอแนะในการพัฒนาตนเอง =====
+   ประเมินแต่ละ LLO จากหลักฐานที่มีจริง แล้วเฉลี่ยเป็นร้อยละ
+   หลักฐาน: ["ws",บท] คะแนนใบงาน/3 · ["rub",เกณฑ์] รูบริก Quiz Workshop บทที่ 3 · ["tag",ทักษะ] ผล Exit ticket/เกมตามทักษะ
+   ระดับ: ≥80% บรรลุดี · 60–79% บรรลุ · <60% ควรพัฒนา
+   อาจารย์แก้ข้อความ LLO หรือหลักฐานได้ที่ LLO ด้านล่าง แล้วรัน tools/patch_v21.py ใหม่ */
+const LLO=[
+ {id:"1.1",ch:1,t:"อธิบายความหมาย วงจรชีวิต และข้อจำกัดสามประการของโครงการดิจิทัลได้",ev:[["ws",1],["tag","pm-basic"]],tip:"ทบทวนนิยามโครงการ วงจรชีวิตโครงการ และข้อจำกัดด้านขอบเขต เวลา ต้นทุน แล้วอธิบายด้วยโครงการ SCIBeacon หรือโครงงานของทีม"},
+ {id:"1.2",ch:1,t:"เปรียบเทียบแนวทางแบบน้ำตกกับอไจล์ และเลือกแนวทางให้เหมาะกับโครงการได้",ev:[["ws",1],["tag","agile-basic"]],tip:"ทำตารางเปรียบเทียบแบบน้ำตกกับอไจล์ 4 ด้าน (การวางแผน การรับความเปลี่ยนแปลง การส่งมอบ บทบาทลูกค้า) แล้วระบุว่าโครงงานของทีมควรใช้แบบใด เพราะอะไร"},
+ {id:"2.1",ch:2,t:"อธิบายค่านิยม 4 ข้อของ Agile Manifesto พร้อมยกตัวอย่างสถานการณ์ได้",ev:[["ws",2],["tag","manifesto"]],tip:"เขียนค่านิยมทั้ง 4 คู่ และยกตัวอย่างสถานการณ์จริงในทีมของตนเองคู่ละ 1 ตัวอย่าง"},
+ {id:"2.2",ch:2,t:"เชื่อมโยงหลักการ 12 ข้อของอไจล์กับพฤติกรรมการทำงานของทีมได้",ev:[["ws",2],["tag","agile-principle"]],tip:"เลือกหลักการ 3 ข้อที่ทีมยังทำได้น้อย แล้วเขียนพฤติกรรมที่จะเปลี่ยนในสปรินต์ถัดไปข้อละ 1 อย่าง"},
+ {id:"3.1",ch:3,t:"เขียน Product Vision ที่ระบุกลุ่มเป้าหมาย ปัญหา และผลิตภัณฑ์ได้สอดคล้องกัน",ev:[["rub","vis"]],tip:"เขียน Vision ใหม่ โดยช่อง Who ต้องเป็น \"ปัญหา\" ที่ผู้ใช้เจอจริง (ไม่ใช่สิ่งที่อยากได้) และเลือกกลุ่มเป้าหมายหลักเพียงกลุ่มเดียว แล้วตรวจว่าผลิตภัณฑ์แก้ปัญหานั้นตรง ๆ"},
+ {id:"3.2",ch:3,t:"เขียน User Story ตามรูปแบบ \"ในฐานะ… ต้องการ… เพื่อ…\" ที่มีคุณค่าชัดและไม่ซ้ำกัน",ev:[["rub","sto"],["tag","scope-def"]],tip:"ฝึกเขียน User Story 5 ใบ ให้ช่อง \"ต้องการ\" เป็นสิ่งที่ผู้ใช้ทำ (ไม่ใช่ \"ต้องการระบบ…\") และช่อง \"เพื่อ\" เป็นประโยชน์ที่วัดได้ หลีกเลี่ยง \"เพื่อความสะดวก\" แล้วตรวจว่าไม่มีใบใดซ้อนกัน"},
+ {id:"3.3",ch:3,t:"จัดลำดับความสำคัญด้วย MoSCoW และตัดขอบเขตพร้อมเหตุผลที่สอดคล้องกับปัญหาหลักได้",ev:[["rub","pri"],["tag","scope-ctrl"]],tip:"จัด Must ไม่เกิน 3 ใบ โดยถามว่า \"ถ้าไม่มีใบนี้ ผลิตภัณฑ์ยังแก้ปัญหาหลักได้หรือไม่\" และเขียนเหตุผลการตัดที่อ้างปัญหาหลัก ต้นทุน หรือข้อจำกัดจริง"},
+ {id:"4.1",ch:4,t:"แตกงานด้วย WBS ได้ครบและเหมาะสมกับขอบเขต",ev:[["ws",4],["tag","wbs"]],tip:"แตก WBS ของโครงงานทีมให้ลึก 3 ระดับ และตรวจว่างานระดับล่างสุดประมาณเวลาได้"},
+ {id:"4.2",ch:4,t:"หาเส้นทางวิกฤต เวลาสำรอง และจัดทำ Gantt Chart ได้",ev:[["ws",4],["tag","cpm"]],tip:"ฝึกคำนวณ ES EF LS LF จากโจทย์ 1 ชุด แล้วระบุงานบนเส้นทางวิกฤต"},
+ {id:"4.3",ch:4,t:"ประมาณเวลาด้วย PERT และ Planning Poker ได้",ev:[["tag","pert"],["tag","estimation"]],tip:"ฝึกสูตร (O+4M+P)/6 และทบทวนเหตุผลที่ทีมใช้ Planning Poker แทนการประมาณคนเดียว"},
+ {id:"5.1",ch:5,t:"ประมาณและจำแนกต้นทุนโครงการได้",ev:[["ws",5],["tag","cost"]],tip:"จำแนกต้นทุนของโครงงานทีมเป็นต้นทุนทางตรง ทางอ้อม คงที่ และผันแปร"},
+ {id:"5.2",ch:5,t:"วิเคราะห์สถานะโครงการด้วย EVM (PV EV AC SV CV SPI CPI) ได้",ev:[["ws",5],["tag","evm"]],tip:"คำนวณ SV CV SPI CPI จากโจทย์ 1 ชุด แล้วแปลความหมายว่าโครงการล่าช้าหรือเกินงบ"},
+ {id:"6.1",ch:6,t:"อธิบายบทบาทในทีมสครัมและหน้าที่ของแต่ละบทบาทได้",ev:[["ws",6],["tag","scrum-roles"]],tip:"เขียนหน้าที่ของ PO SM และ Developers อย่างละ 3 ข้อ และสิ่งที่แต่ละบทบาทไม่ควรทำ"},
+ {id:"6.2",ch:6,t:"ใช้กิจกรรมและชิ้นงานของสครัมในการทำงานของทีมได้",ev:[["ws",6],["tag","scrum-events"],["tag","scrum-artifacts"]],tip:"ทบทวนลำดับกิจกรรม 5 อย่างในสปรินต์ และชิ้นงาน 3 อย่างพร้อมพันธะ (Commitment)"},
+ {id:"7.1",ch:7,t:"วางแผนประกันและควบคุมคุณภาพด้วยเครื่องมือคุณภาพได้",ev:[["ws",7],["tag","quality"]],tip:"ฝึกเขียน Fishbone ของปัญหาคุณภาพ 1 เรื่อง และแยกกิจกรรม QA กับ QC"},
+ {id:"7.2",ch:7,t:"เลือกระดับและชนิดของการทดสอบให้เหมาะกับงานได้",ev:[["tag","testing"]],tip:"ทบทวนระดับการทดสอบ unit integration system acceptance และยกตัวอย่างจากโครงงานทีม"},
+ {id:"8.1",ch:8,t:"ระบุและวิเคราะห์ความเสี่ยงด้วย Risk Register ได้",ev:[["ws",8],["tag","risk-ana"]],tip:"ระบุความเสี่ยงของโครงงานทีม 5 ข้อ พร้อมโอกาสและผลกระทบ"},
+ {id:"8.2",ch:8,t:"เลือกกลยุทธ์ตอบสนองความเสี่ยงได้เหมาะสม",ev:[["ws",8],["tag","risk-resp"]],tip:"จับคู่ความเสี่ยงแต่ละข้อกับกลยุทธ์ หลีกเลี่ยง โอนย้าย ลดผลกระทบ หรือยอมรับ พร้อมเหตุผล"},
+ {id:"9.1",ch:9,t:"กำหนดความรับผิดชอบด้วย RACI และวิเคราะห์ผู้มีส่วนได้ส่วนเสียได้",ev:[["ws",9],["tag","raci"],["tag","stake"]],tip:"ทำ RACI ของงาน 5 งาน โดยแต่ละงานมีผู้ A เพียงคนเดียว"},
+ {id:"9.2",ch:9,t:"วางแผนการสื่อสารของโครงการได้",ev:[["tag","comm"]],tip:"เขียนแผนการสื่อสาร ใคร ต้องการข้อมูลอะไร บ่อยแค่ไหน ผ่านช่องทางใด"},
+ {id:"10.1",ch:10,t:"อธิบายการจัดซื้อจัดจ้าง และเขียน SOW และ SLA ได้",ev:[["ws",10],["tag","proc"]],tip:"เขียน SOW 1 หน้าและ SLA 3 ข้อที่วัดได้สำหรับบริการของโครงงานทีม"},
+ {id:"11.1",ch:11,t:"ใช้เครื่องมือบริหารโครงการ (Jira หรือ Trello) ติดตามงานของทีมได้",ev:[["ws",11],["tag","tools"]],tip:"ตั้งบอร์ดงานของทีมให้มีคอลัมน์และ WIP limit แล้วอัปเดตทุกสัปดาห์"},
+ {id:"12.1",ch:12,t:"ติดตามความก้าวหน้าด้วย Burndown Chart และ Velocity ได้",ev:[["ws",12],["tag","burn"]],tip:"วาด Burndown ของสปรินต์ล่าสุดและอ่านแนวโน้มว่าทีมจะเสร็จทันหรือไม่"},
+ {id:"12.2",ch:12,t:"สรุปบทเรียนและปิดโครงการได้ครบขั้นตอน",ev:[["tag","close"]],tip:"เขียน Lessons Learned 3 ข้อ สิ่งที่ทำได้ดี สิ่งที่ควรปรับ และสิ่งที่จะทำต่างไป"}];
+const LLO_EXCL=["6700000099","6999999999"];
+const RUB_MAX={vis:3,sto:4,pri:3},RUB_N={vis:"รูบริก Vision",sto:"รูบริก User Story",pri:"รูบริกการจัดลำดับ"};
+const lloLv=p=>p>=80?["บรรลุดี","ok"]:p>=60?["บรรลุ","wait"]:["ควรพัฒนา","low"];
+function lloEval(mine,mk,S){const tags=tagAgg(mine||{}),R=[];
+ for(const L of LLO){if(!S?.ch?.[L.ch])continue;const fixed=typeof CH_PARTS!=="undefined"&&CH_PARTS[L.ch];const v=[],src=[];
+  for(const [k,x] of L.ev){
+   if(k==="ws"){const w=mk?.ws?.[x];if(w!=null&&w!==""){v.push(Math.max(0,Math.min(3,+w))/3);src.push(`ใบงาน ${w}/3`)}else if(fixed){v.push(0);src.push("ใบงาน ไม่มีคะแนน")}}
+   else if(k==="rub"){const g=mk?.w3r;if(g&&g[x]!=null){v.push(+g[x]/RUB_MAX[x]);src.push(`${RUB_N[x]} ${g[x]}/${RUB_MAX[x]}`)}else if(fixed){v.push(0);src.push(`${RUB_N[x]} ไม่มีคะแนน`)}}
+   else if(k==="tag"){const t=tags[x];if(t&&t[1]>0){v.push(t[0]/t[1]);src.push(`${TAGS[x]?.[0]||x} ถูก ${t[0]}/${t[1]}`)}}}
+  if(!v.length)continue;const p=Math.round(100*v.reduce((a,b)=>a+b,0)/v.length);R.push({id:L.id,ch:L.ch,t:L.t,tip:L.tip,p,lv:lloLv(p),src})}
+ return R}
+function lloClass(){const out={};if(!RO?.list)return out;
+ for(const [sid,r] of RO.list){if(LLO_EXCL.includes(sid))continue;const R=lloEval(r.uid?RO.C.pf[r.uid]:{},RO.C.mk[sid],RO.S[sid]);
+  for(const x of R){const o=out[x.id]=out[x.id]||{n:0,sum:0,ok:0,dev:[]};o.n++;o.sum+=x.p;if(x.p>=60)o.ok++;else o.dev.push(sid)}}
+ for(const k in out){out[k].avg=Math.round(out[k].sum/out[k].n);delete out[k].sum}return out}
+const lloBar=(p,c)=>`<div style="height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:4px"><div style="height:100%;width:${Math.max(0,Math.min(100,p))}%;background:${c||(p>=80?"#2e7d4f":p>=60?"#17325C":"#C2560F")}"></div></div>`;
+
+/* ---------- ฝั่งนิสิต: ผล LLO ของตนเอง + ข้อเสนอแนะในการพัฒนาตนเอง ---------- */
+function lloStudentH(X){const R=lloEval(X.mine,X.mk,X.S),C=X.mk?.calc?.lloC||{};if(!R.length)return"";
+ const dev=R.filter(x=>x.p<80).sort((a,b)=>a.p-b.p),cm=X.mk?.w3r?.cm;
+ const rows=R.map(x=>`<div class="tbox" style="margin-bottom:6px"><div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start"><div><b>LLO ${x.id}</b> ${esc(x.t)}</div><span class="bdg ${x.lv[1]}">${x.lv[0]} · ${x.p}%</span></div>
+  ${lloBar(x.p)}<div class="dt">หลักฐาน: ${x.src.map(esc).join(" · ")}${C[x.id]?` · ค่าเฉลี่ยของห้อง ${C[x.id].avg}%`:""}</div></div>`).join("");
+ return`<div class="rpc" style="border:1px solid var(--line)"><h3 class="rpt" style="margin:0 0 4px">🎯 ผลลัพธ์การเรียนรู้รายบท (LLO)</h3>
+ <p class="muted" style="margin:0 0 8px;font-size:13px">ประเมินจากใบงาน รูบริก และ Exit ticket ที่เก็บคะแนนแล้ว · ≥80% บรรลุดี · 60–79% บรรลุ · ต่ำกว่า 60% ควรพัฒนา</p>
+ <h3 class="rpt" style="margin:8px 0 6px">ข้อเสนอแนะในการพัฒนาตนเอง</h3>
+ ${dev.length?dev.slice(0,4).map((x,i)=>`<div class="tbox" style="margin-bottom:6px;border-left:4px solid ${x.p<60?"#C2560F":"#17325C"}"><b>${i+1}) LLO ${x.id} · ${x.lv[0]} (${x.p}%${C[x.id]?` · ห้องเฉลี่ย ${C[x.id].avg}%`:""})</b><div class="muted" style="font-size:12.5px">${esc(x.t)}</div><div style="font-size:13.5px;margin-top:2px">${esc(x.tip)}</div></div>`).join(""):`<div class="tbox">บรรลุดีทุก LLO ที่ประเมินแล้ว รักษามาตรฐานนี้และช่วยเพื่อนในทีมทบทวนส่วนที่ยังไม่ชัด</div>`}
+ ${cm?`<div class="tbox" style="margin-bottom:6px"><b>💬 ความเห็นของอาจารย์ (Quiz Workshop บทที่ 3)</b><div style="font-size:13.5px;margin-top:2px">${esc(cm)}</div></div>`:""}
+ <details style="margin-top:6px"><summary><b>ผลราย LLO ทั้งหมด (${R.length})</b></summary><div style="margin-top:6px">${rows}</div></details></div>`}
+
+/* ---------- ฝั่งอาจารย์: ภาพรวมรายวิชา ---------- */
+function lloClassH(){const C=lloClass(),ids=LLO.filter(L=>C[L.id]);if(!ids.length)return"";
+ const weak=ids.filter(L=>C[L.id].avg<70||C[L.id].dev.length/C[L.id].n>0.3);
+ return`<div class="card" id="lloCard"><h3 style="margin:0 0 4px">🎯 ผลลัพธ์การเรียนรู้รายบท (LLO) · ภาพรวมรายวิชา</h3>
+ <p class="sub" style="margin:0 0 8px">ประเมินจากหลักฐานที่เก็บคะแนนแล้ว · บรรลุ = ตั้งแต่ 60% · ไม่รวมบัญชีทดสอบ</p>
+ <div class="tw"><table class="score"><tr><th>LLO</th><th>ผลลัพธ์การเรียนรู้</th><th>เฉลี่ย</th><th>บรรลุ</th><th>ควรพัฒนา</th></tr>
+ ${ids.map(L=>{const o=C[L.id];return`<tr><td><b>${L.id}</b></td><td style="min-width:220px">${esc(L.t)}${lloBar(o.avg)}</td><td class="r">${o.avg}%</td><td class="r">${o.ok}/${o.n}</td><td style="font-size:12.5px">${o.dev.length?o.dev.map(esc).join(", "):"–"}</td></tr>`}).join("")}</table></div>
+ <h3 style="margin:10px 0 4px">ข้อเสนอแนะต่อการสอน</h3>
+ ${weak.length?weak.map(L=>`<div class="tbox" style="margin-bottom:6px"><b>LLO ${L.id}</b> เฉลี่ย ${C[L.id].avg}% · ควรพัฒนา ${C[L.id].dev.length}/${C[L.id].n} คน<div style="font-size:13.5px">ทบทวนต้นคาบถัดไป: ${esc(L.tip)}</div></div>`).join(""):`<p class="muted">ทุก LLO ที่ประเมินแล้วผ่านเกณฑ์ภาพรวม</p>`}
+ <p class="muted" style="font-size:12.5px;margin:6px 0 0">นิสิตเห็นผลของตนเองพร้อมค่าเฉลี่ยของห้องในหน้า "คะแนนเก็บรายบท" หลังอาจารย์กด "อัปเดตคะแนนให้นิสิตเห็น"</p></div>`}
+
+(function(){
+ /* แนบผล LLO และค่าเฉลี่ยของห้องไปกับคะแนนที่ประกาศ */
+ const _pa=publishAll;
+ publishAll=async function(silent){try{const C=lloClass(),lc={};for(const k in C)lc[k]={avg:C[k].avg,ok:C[k].ok,n:C[k].n};for(const [sid] of RO.list)if(RO.S[sid])RO.S[sid].lloC=lc}catch(e){console.error(e)}return _pa.apply(this,arguments)};
+ /* การ์ดภาพรวม LLO ท้ายแดชบอร์ดผู้สอน */
+ const _td=tDash;
+ tDash=async function(){const r=await _td.apply(this,arguments);try{const el=$("tDash");if(el&&AUTH.teacher&&!$("lloCard")){if(!RO?.C)await roLoad();el.insertAdjacentHTML("beforeend",lloClassH())}}catch(e){console.error(e)}return r};
+ /* ส่วน LLO ในหน้าคะแนนเก็บรายบทของนิสิต */
+ const _oa=openActScores;
+ openActScores=async function(back,X){X=X||await rpLoad();const r=await _oa.call(this,back,X);try{const tb=document.querySelector("#sheet .sh");if(tb&&!document.getElementById("lloStu")){const h=lloStudentH(X);if(h){const p=tb.nextElementSibling;(p||tb).insertAdjacentHTML("afterend",`<div id="lloStu">${h}</div>`)}}}catch(e){console.error(e)}return r};
+})();
+
 try{authInit()}catch(e){console.error(e)}
 try{const qp=new URLSearchParams(location.search);const dm=qp.get("demo");if(qp.get("teach"))startTeach();else if(dm)startDemo(dm);else render()}catch(e){render()}
 </script>
