@@ -3388,7 +3388,7 @@ openActScores=async function(back,X){openSheet(`<div class="sh"><h2>🧾 คะ�
   <tr style="font-weight:700"><td>รวมที่ประเมินแล้ว</td><td style="text-align:center">${q2(tw)}%</td><td></td><td style="text-align:center">${q2(tg)}%</td></tr></table>`:`<p class="muted">ยังไม่มีคะแนนเก็บ</p>`;
  const chH=c=>{const s=S.ch[c],L=acItemsV21(X,c);
   return`<div class="rpc"><div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap"><h3 class="rpt" style="margin:0">บทที่ ${c} · ${esc(CH_T[c]||"")}</h3><span>${s?`<b class="pt" style="font-size:20px">${s.s}</b>/10 · คิดเป็น <b>${q2(chPct(c,s))}%</b> ของรายวิชา (จาก ${q2(chW(c))}%)`:`<span class="muted">ยังไม่มีคะแนน</span>`}</span></div>
-  ${chHow(c,s)}
+  ${chHow(c,s)}${typeof lateHowH==="function"?lateHowH(s):""}
   ${L.map(a=>`<div class="acx"><div class="hd"><div><b>${esc(a.t)}</b> <span class="tag">${AC_T[a.k]||""}</span></div><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span class="pt">${a.pt?a.pt+" คะแนน":"–"}</span><span class="bdg ${a.st[1]}">${a.st[0]}</span></div></div><div class="dt">${a.d}</div>${a.rv?`<button class="ghost" style="margin-top:6px" data-acrv="${a.rv}">ดูคำตอบและเฉลย</button>`:""}</div>`).join("")}
   ${s?.wsPending?`<p class="muted" style="font-size:12.5px;margin:4px 0 0">คะแนนบทนี้ยังไม่รวมใบงาน เพราะอาจารย์ยังไม่ได้บันทึก</p>`:""}</div>`};
  openSheet(`<div class="sh"><h2>🧾 คะแนนเก็บรายบท</h2><button id="acBack">กลับ</button></div>
@@ -3753,6 +3753,120 @@ async function openHistory(){openSheet(`<div class="sh"><h2>📚 กิจกร
  }catch(e){console.error(e)}return r};
  const _mr=openMyRes;openMyRes=async function(){const r=await _mr.apply(this,arguments);try{const a=$("mrAct");if(a&&!$("mrHist")){a.insertAdjacentHTML("beforebegin",`<button class="st-res" id="mrHist"><span>📚</span><div><b>กิจกรรมย้อนหลังทุกบท</b><small>ดูผล คำตอบ และเฉลยของบทที่ผ่านมา · ฝึกเกมซ้ำ</small></div></button>`);$("mrHist").onclick=openHistory}}catch(e){console.error(e)}return r};
  const _sa=stActs;stActs=async function(){const r=await _sa.apply(this,arguments);try{const el=$("stActs");if(el&&!$("stHist")){el.insertAdjacentHTML("beforeend",`<button class="ghost" id="stHist" style="width:100%;margin-top:8px">📚 ดูกิจกรรมย้อนหลังทุกบท</button>`);$("stHist").onclick=openHistory}}catch(e){console.error(e)}return r};
+})();
+
+/* ===== v21: ส่งงานล่าช้าตามเกณฑ์ความตรงต่อเวลา =====
+   กำหนดส่ง = 23:59 ของวันที่มีคาบของบทนั้น (xt/due/<บท>, มิลลิวินาที) ระบบเติมให้จากคาบเรียน อาจารย์แก้ได้
+   ผ่อนผันรายคน: xt/ext/<บท>/<รหัส> = กำหนดส่งใหม่ · ทำย้อนหลังได้ภายใน 30 วันหลังกำหนดส่ง โดยไม่ต้องเช็คชื่อ
+   คะแนนสูงสุด: ตรงเวลา 100% · 1–3 วัน 90% · 4–7 วัน 75% · 8–14 วัน 50% · 15–30 วัน 20% · เกิน 30 วัน ไม่รับงาน */
+const LATE={due:{},ext:{},sub:false,go:null,solo:null},LATE_DAY=86400000,LATE_WIN=30;
+const LATE_ROWS=[["ตรงเวลา","ส่งภายในกำหนด","100%","เต็มคะแนน"],["ล่าช้าเล็กน้อย","1–3 วัน","90%","ยังรับงาน"],["ล่าช้าปานกลาง","4–7 วัน","75%","ยังรับงาน"],["ล่าช้ามาก","8–14 วัน","50%","รับงานแต่หักหนัก"],["เกินกำหนด","15–30 วัน","ไม่เกิน 20%","รับงานแต่จำกัดคะแนนสูงสุด"],["ไม่รับงาน","เกิน 30 วัน","0 คะแนน","ไม่รับงานทุกกรณี"]];
+const LATE_OK_K=/^(\d+|l\d+|g2|g3|w3|w4|c1|c4|c6)$/;
+function lateCapOf(d){return d<=0?1:d<=3?.9:d<=7?.75:d<=14?.5:d<=LATE_WIN?.2:0}
+function bkkEnd(s){const [y,m,d]=String(s).split("-").map(Number);return Date.UTC(y,m-1,d,23,59,59,999)-7*3600000}
+function bkkDate(ms){return new Date(+ms+7*3600000).toISOString().slice(0,10)}
+const lateFmt=ms=>ms?new Date(ms).toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"2-digit"}):"–";
+function lateDue(ch,sid){return Math.max(+LATE.due?.[ch]||0,+LATE.ext?.[ch]?.[sid]||0)}
+function lateAt(ch,sid,t){const d=lateDue(ch,sid);if(!d||!t)return null;const days=t<=d?0:Math.ceil((t-d)/LATE_DAY);return{days,cap:lateCapOf(days),due:d,until:d+LATE_WIN*LATE_DAY}}
+function lateSubscribe(){if(LATE.sub||!AUTH?.u)return;LATE.sub=true;try{DB.ref("xt/due").on("value",s=>{LATE.due=s.val()||{}});DB.ref("xt/ext").on("value",s=>{LATE.ext=s.val()||{}})}catch(e){LATE.sub=false}}
+async function lateLoad(){try{const [d,e]=await Promise.all([DB.ref("xt/due").once("value"),DB.ref("xt/ext").once("value")]);LATE.due=d.val()||{};LATE.ext=e.val()||{}}catch(e){}}
+function actChOf(g){if(g.xt)return+g.k;for(const [c,L] of Object.entries(CH_GAMES))if(L.some(x=>x.k===g.k))return+c;const m=/^l(\d+)$/.exec(g.k);return m?({3:4}[m[1]]||null):null}
+function actTime(g,m,sid,C){const k=g.k;m=m||{};if(g.xt)return m["x"+k]?.at;if(/^l\d+$/.test(k))return m[k]?.fat||m[k]?.at;if(k==="g2"||k==="g3")return m[k]?.at;if(k==="w4")return m.w4?.sub;
+ if(k==="w3")return m.w3?.sub||m.w3?.at;if(/^c\d$/.test(k)){const R=Object.values(m[k]||{});const b=R.reduce((a,r)=>!a||(+r.score||0)>(+a.score||0)?r:a,null);return b?.at}return null}
+function actRec(g,m){const k=g.k;m=m||{};if(g.xt)return m["x"+k];if(/^c\d$/.test(k)){const R=Object.values(m[k]||{});return R.reduce((a,r)=>!a||(+r.score||0)>(+a.score||0)?r:a,null)}return m[k]}
+const lateTxt=L=>L.days<=0?"ส่งภายในกำหนด":`ส่งช้า ${L.days} วัน · คิด ${Math.round(L.cap*100)}%`;
+function latePolicyH(){return`<details class="tbox" style="margin-top:10px"><summary><b>⏰ เกณฑ์การส่งงานล่าช้า</b></summary>
+ <div class="tw" style="margin-top:6px"><table class="score"><tr><th>ระดับ</th><th>จำนวนวันที่ล่าช้า</th><th>คะแนนสูงสุด</th><th>ผลการประเมิน</th></tr>${LATE_ROWS.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</table></div>
+ <p style="font-size:13.5px;margin:8px 0 4px"><b>กำหนดส่ง</b> คือ 23:59 ของวันที่มีคาบของบทนั้น · ทำย้อนหลังได้จากหน้านี้โดยไม่ต้องเช็คชื่อ</p>
+ <p style="font-size:13.5px;margin:4px 0"><b>เงื่อนไขการยกเว้น</b> ยื่นขอผ่อนผันได้ก่อนวันกำหนดส่ง กรณี 1) เจ็บป่วย (แนบใบรับรองแพทย์) 2) เหตุฉุกเฉินในครอบครัว (แนบใบรับรองแพทย์) 3) ได้รับมอบหมายภารกิจจากมหาวิทยาลัย (แนบหนังสือขออนุญาต) · แจ้งผ่านระบบ TSU Mooc ก่อนถึงกำหนดส่ง พร้อมแนบหลักฐานภายใน 24 ชั่วโมงหลังเกิดเหตุ</p>
+ <p style="font-size:13.5px;margin:4px 0"><b>การอุทธรณ์</b> ผู้สอนแจ้งคะแนนหลังการเรียนการสอน 1 สัปดาห์ · อุทธรณ์ผ่านผู้ประสานรายวิชาทางกล่องข้อความที่แจ้งไว้ในสัปดาห์ที่ 1</p></details>`}
+
+/* ---------- เริ่มทำย้อนหลัง ---------- */
+function lateStart(g,m){const k=g.k;LATE.go=null;LATE.solo=null;
+ if(g.xt)return takeXt(+k);
+ if(/^l\d+$/.test(k)){LATE.go=k;return openLv(+k.slice(1))}
+ if(/^c\d$/.test(k)){LATE.solo={mod:k,ch:actChOf(g)};closeSheet();toast("ทำย้อนหลังคนเดียว · ระบบบันทึกคะแนนเมื่อจบเกม");return HIST_PRACTICE[k]()}
+ LATE.go=k;if(k==="g2")return openMM();if(k==="g3")return openSG();if(k==="w3")return openW3();if(k==="w4")return openW4()}
+
+/* ---------- กิจกรรมย้อนหลัง (แทนรุ่นเดิม) ---------- */
+openHistory=async function(){openSheet(`<div class="sh"><h2>📚 กิจกรรมย้อนหลัง</h2><button id="hiB">กลับ</button></div><p><span class="wait"></span> กำลังโหลด…</p>`);$("hiB").onclick=()=>openMyRes();LATE.go=null;
+ let X=null;try{await lateLoad();X=await rpLoad();XROOM=(await DB.ref("xt/room").once("value")).val()||{}}catch(e){toast("โหลดข้อมูลไม่ได้");return}
+ const m=X.mine||{},op=X.op||{},S=X.S||{ch:{}},sid=AUTH.prof?.sid||X.sid,rows=[];
+ const chs=Object.keys(CH_T).map(Number).filter(ch=>chActs(ch).some(g=>op[g.xt?+g.k:g.k]!=null||op[g.k]!=null||actDone(g,m))||S.ch?.[ch]).sort((a,b)=>b-a);
+ const chH=(ch,i)=>{const s=S.ch?.[ch],due=lateDue(ch,sid);
+  const L=chActs(ch).map(g=>{const d=actDone(g,m),open=actIsOpen(g,op),idx=rows.push(g)-1,pr=HIST_PRACTICE[g.k],closed=op[g.xt?+g.k:g.k]!=null||op[g.k]!=null;let st,btn="";
+   if(d){const rec=actRec(g,m),lt=rec?.late||rec?.flate?lateAt(ch,sid,actTime(g,m,sid)):null;st=`<span class="act-done">✓ ${esc(d)}</span>${lt&&lt.days>0?` · <span style="color:#9A4108">${lateTxt(lt)}</span>`:""}`;
+    const lab=g.xt?(open?"":"ดูคำตอบและเฉลย"):g.type==="team"?(XROOM[g.k]&&open?"เข้าห้องทีม":""):"ดูผล";btn=lab?`<button data-hv="${idx}">${lab}</button>`:(g.xt&&open?`<button disabled>ดูเฉลยได้หลังปิด</button>`:"")}
+   else if(open){st=`<span style="color:#9A4108">เปิดอยู่ · ยังไม่ได้ทำ</span>`;btn=`<button class="pri" data-hv="${idx}">เริ่ม</button>`}
+   else if(closed&&LATE_OK_K.test(g.k)){const lt=lateAt(ch,sid,Date.now());
+    if(!lt)st=`<span class="muted">ไม่ได้ทำ · ปิดแล้ว</span>`;
+    else if(lt.cap>0){st=`<span style="color:#9A4108">${lt.days>0?`ล่าช้า ${lt.days} วัน`:"ยังอยู่ในกำหนดส่ง"} · รับงานถึง ${lateFmt(lt.until)}</span>`;btn=`<button class="pri" data-hl="${idx}">ทำย้อนหลัง · ได้สูงสุด ${Math.round(lt.cap*100)}%</button>`}
+    else st=`<span class="muted">เกินกำหนด 30 วัน · ไม่รับงาน</span>`}
+   else if(closed)st=`<span class="muted">ไม่ได้ทำ · ปิดแล้ว</span>`;else st=`<span class="muted">ยังไม่เปิด</span>`;
+   if(pr&&!open)btn+=`<button class="ghost" data-hp="${g.k}">ฝึกอีกครั้ง (ไม่คิดคะแนน)</button>`;
+   return`<div class="cls-row"><div class="nm"><b>${g.ic} ${esc(g.t)}</b><small>${g.k==="w4"?"ใบงานรายบุคคล":(TYPE_N[g.type]||"")} · ${st}</small></div><div class="acts" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${btn}</div></div>`}).join("");
+  return`<details class="card" style="margin-bottom:10px" ${i===0||L.includes("data-hl")?"open":""}><summary style="cursor:pointer"><b>บทที่ ${ch} · ${esc(CH_T[ch]||"")}</b> <span class="muted" style="font-size:13px">${s?`· ${s.s}/10${typeof chPct==="function"?` · ${q2(chPct(ch,s))}% จาก ${q2(chW(ch))}%`:""}`:"· ยังไม่มีคะแนน"}${due?` · กำหนดส่ง ${lateFmt(due)}`:""}</span></summary><div style="margin-top:8px">${L}</div></details>`};
+ openSheet(`<div class="sh"><h2>📚 กิจกรรมย้อนหลัง</h2><button id="hiB">กลับ</button></div>
+ <p class="muted" style="margin-top:0">ทุกบทที่เรียนไปแล้ว · ทำงานที่ค้างย้อนหลังได้ภายใน 30 วันหลังกำหนดส่ง โดยไม่ต้องเช็คชื่อ · คะแนนสูงสุดลดลงตามจำนวนวันที่ล่าช้า</p>
+ ${chs.length?chs.map(chH).join(""):`<p class="muted">ยังไม่มีกิจกรรมที่ผ่านมา</p>`}
+ <button class="ghost" id="hiSc" style="width:100%">🧾 ดูที่มาของคะแนนรายบทและ LLO</button>${latePolicyH()}`);
+ $("hiB").onclick=()=>openMyRes();$("hiSc").onclick=()=>openActScores(openHistory);
+ document.querySelectorAll("[data-hv]").forEach(b=>b.onclick=()=>actGo(rows[+b.dataset.hv],m,false));
+ document.querySelectorAll("[data-hl]").forEach(b=>b.onclick=()=>{const g=rows[+b.dataset.hl];if(!confirm(`ทำ "${g.t}" ย้อนหลัง · ${b.textContent.replace("ทำย้อนหลัง · ","")} · เริ่มเลยหรือไม่`))return;lateStart(g,m)});
+ document.querySelectorAll("[data-hp]").forEach(b=>b.onclick=()=>{LATE.solo=null;closeSheet();HIST_PRACTICE[b.dataset.hp]()})};
+
+/* ---------- อาจารย์: กำหนดส่งและการผ่อนผัน ---------- */
+async function lateAutoDue(force){let ss={},due={};try{[ss,due]=(await Promise.all([DB.ref("sessions").once("value"),DB.ref("xt/due").once("value")])).map(x=>x.val()||{})}catch(e){return{}}
+ const first={};for(const s of Object.values(ss)){if(!s?.ch||!s.date)continue;if(!first[s.ch]||s.date<first[s.ch])first[s.ch]=s.date}
+ const up={};for(const [ch,d] of Object.entries(first))if(force||due[ch]==null)up[ch]=bkkEnd(d);
+ if(Object.keys(up).length&&AUTH.teacher)try{await DB.ref("xt/due").update(up)}catch(e){}return first}
+async function openLateAdmin(){openSheet(`<div class="sh"><h2>⏰ กำหนดส่งและการผ่อนผัน</h2><button onclick="closeSheet()">ปิด</button></div><p><span class="wait"></span> กำลังโหลด…</p>`);
+ const first=await lateAutoDue(false);await lateLoad();let ro={};try{ro=(await DB.ref("rosters").once("value")).val()||{}}catch(e){}
+ const chs=Object.keys(CH_T).map(Number),ext=[];for(const [ch,o] of Object.entries(LATE.ext||{}))for(const [sid,t] of Object.entries(o||{}))ext.push([+ch,sid,+t]);ext.sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1]));
+ openSheet(`<div class="sh"><h2>⏰ กำหนดส่งและการผ่อนผัน</h2><button onclick="closeSheet()">ปิด</button></div>
+ <p class="muted" style="margin-top:0">กำหนดส่ง = 23:59 ของวันที่เลือก · ระบบเติมจากวันที่เปิดคาบของบทนั้นให้อัตโนมัติ · นิสิตทำย้อนหลังได้ 30 วันหลังกำหนดส่ง</p>
+ <div class="tw"><table class="score"><tr><th>บท</th><th>วันที่มีคาบ</th><th>กำหนดส่ง</th></tr>${chs.map(ch=>`<tr><td>บทที่ ${ch} · ${esc(CH_T[ch]||"")}</td><td>${first[ch]?lateFmt(bkkEnd(first[ch])):"–"}</td><td><input type="date" data-ld="${ch}" value="${LATE.due?.[ch]?bkkDate(LATE.due[ch]):""}"></td></tr>`).join("")}</table></div>
+ <button class="pri" id="bLdSave" style="margin-top:8px">บันทึกกำหนดส่ง</button>
+ <h3 style="margin:16px 0 6px">ผ่อนผันรายคน</h3><p class="muted" style="font-size:13px;margin:0 0 6px">ใช้เมื่อนิสิตยื่นหลักฐานทาง TSU Mooc แล้ว · นิสิตได้กำหนดส่งใหม่ของบทนั้น ถ้าส่งภายในวันนี้ได้เต็ม 100%</p>
+ ${ext.length?`<div class="tw"><table class="score"><tr><th>บท</th><th>รหัส</th><th>ชื่อ</th><th>กำหนดส่งใหม่</th><th></th></tr>${ext.map(([ch,sid,t])=>`<tr><td>${ch}</td><td>${esc(sid)}</td><td>${esc(ro[sid]?.n||"")}</td><td>${lateFmt(t)}</td><td><button class="ghost" data-lx="${ch}|${esc(sid)}">ยกเลิก</button></td></tr>`).join("")}</table></div>`:`<p class="muted">ยังไม่มีการผ่อนผัน</p>`}
+ <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center"><input id="lxSid" list="lxSids" placeholder="รหัสนิสิต" style="width:150px"><datalist id="lxSids">${Object.entries(ro).map(([sid,r])=>`<option value="${esc(sid)}">${esc(r.n||"")}</option>`).join("")}</datalist>
+ <select id="lxCh">${chs.map(ch=>`<option value="${ch}">บทที่ ${ch}</option>`).join("")}</select><input type="date" id="lxDate"><button class="pri" id="bLxAdd">ผ่อนผัน</button></div>
+ ${latePolicyH()}`);
+ $("bLdSave").onclick=async()=>{const up={};document.querySelectorAll("[data-ld]").forEach(i=>{up[i.dataset.ld]=i.value?bkkEnd(i.value):null});try{await DB.ref("xt/due").update(up);toast("บันทึกกำหนดส่งแล้ว");openLateAdmin()}catch(e){toast("บันทึกไม่ได้ ต้องเป็นบัญชีอาจารย์")}};
+ $("bLxAdd").onclick=async()=>{const sid=($("lxSid").value||"").replace(/\D/g,""),ch=+$("lxCh").value,d=$("lxDate").value;if(!sid||!d){toast("กรอกรหัสนิสิตและวันที่");return}if(!ro[sid]&&!confirm(`ไม่พบรหัส ${sid} ในรายชื่อ บันทึกต่อหรือไม่`))return;
+  try{await DB.ref(`xt/ext/${ch}/${sid}`).set(bkkEnd(d));toast(`ผ่อนผัน ${sid} บทที่ ${ch} ถึง ${lateFmt(bkkEnd(d))}`);openLateAdmin()}catch(e){toast("บันทึกไม่ได้ ต้องเป็นบัญชีอาจารย์")}};
+ document.querySelectorAll("[data-lx]").forEach(b=>b.onclick=async()=>{const [ch,sid]=b.dataset.lx.split("|");if(!confirm(`ยกเลิกการผ่อนผัน ${sid} บทที่ ${ch}?`))return;try{await DB.ref(`xt/ext/${ch}/${sid}`).remove();openLateAdmin()}catch(e){toast("ลบไม่ได้")}})}
+
+/* ที่มาของคะแนน: แสดงการหักเพราะส่งช้า (เรียกจากหน้า "คะแนนเก็บรายบท") */
+const LATE_PN={team:"งานทีม",ind:"งานรายบุคคล",ws:"ใบงาน",xt:"Exit ticket"};
+function lateHowH(s){if(!s?.late)return"";return`<div class="note warn" style="font-size:13px;margin:-2px 0 6px">⏰ ส่งช้า: ${Object.entries(s.late).map(([k,L])=>`${LATE_PN[k]||k} ${L.days} วัน คิด ${Math.round(L.cap*100)}%`).join(" · ")} (คะแนนด้านบนหักตามเกณฑ์แล้ว)</div>`}
+(function(){
+ /* เปิดกิจกรรมที่ปิดแล้วให้ฝั่งหน้าจอ เมื่อนิสิตเลือกทำย้อนหลัง (เซิร์ฟเวอร์และกฎข้อมูลตรวจกำหนด 30 วันอีกชั้น) */
+ const _ref=DB.ref.bind(DB);DB.ref=function(p){if(LATE.go&&p===`xt/open/${LATE.go}`){const v={val:()=>true,exists:()=>true};return{once:async()=>v,on:(e,cb)=>{cb&&cb(v);return cb},off(){}}}
+  const r=_ref.apply(DB,arguments);
+  /* งานที่ทำย้อนหลัง: ติดป้ายจำนวนวันที่ล่าช้าไว้กับผลงาน เพื่อให้คิดคะแนนตามเกณฑ์ */
+  if(LATE.go&&AUTH?.u&&p===`portfolio/${AUTH.u.uid}/${LATE.go}`){const ch=actChOf({k:LATE.go}),L=ch?lateAt(ch,AUTH.prof?.sid,Date.now()):null;
+   if(L&&L.days>0){const tag=o=>o&&typeof o==="object"?{...o,late:L.days}:o;return new Proxy(r,{get(t,k){if(k==="set"||k==="update")return v=>t[k](tag(v));const x=t[k];return typeof x==="function"?x.bind(t):x}})}}
+  return r};
+ /* คะแนน: ลดตามจำนวนวันที่ล่าช้า */
+ const _cs=chScore;chScore=function(ch,uid,sid,C){const o=_cs.apply(this,arguments);if(!o)return o;try{const pf=uid?(C.pf?.[uid]||{}):{},T={};
+  /* หักเฉพาะผลงานที่ทำในโหมดย้อนหลัง (มีป้าย late) · งานที่ทำขณะอาจารย์เปิดอยู่ถือว่าตรงเวลา */
+  const x=pf["x"+ch];if(x?.late&&x.at)T.xt=x.at;const ig={2:"g2",3:"g3"}[ch];if(ig&&pf[ig]?.late&&pf[ig].at)T.ind=pf[ig].at;if(ch===4&&pf.l3?.flate)T.ind=pf.l3.fat||pf.l3.at;
+  const mod=GAMECH[ch];if(mod&&pf[mod]){const R=Object.values(pf[mod]||{}),bst=R.reduce((a,r)=>!a||(+r.score||0)>(+a.score||0)?r:a,null);if(bst?.late&&bst.at){T.team=bst.at;if(ch===4&&!T.ind)T.ind=bst.at}}
+  if(ch===4&&pf.w4?.late&&pf.w4.sub)T.ws=pf.w4.sub;
+  if(ch===3){for(const w of Object.values(C.pf||{}).map(p=>p?.w3)){if(w&&w.late&&w.v===3&&(w.sub||w.at)&&(w.by===sid||String(w.mem||"").includes(sid))){T.ws=w.sub||w.at;break}}}
+  let chg=false;for(const k in T){if(!o[k])continue;const L=lateAt(ch,sid,T[k]);if(!L||L.days<=0)continue;(o.late=o.late||{})[k]={days:L.days,cap:L.cap};o[k]=[Math.round(o[k][0]*L.cap*1000)/1000,o[k][1]];chg=true}
+  if(chg){let e=0,a=0;for(const k of ["team","ind","ws","xt"])if(o[k]){e+=o[k][0];a+=o[k][1]}o.s=a?Math.round(1000*e/a)/100:0}}catch(e){console.error(e)}return o};
+ /* งานที่ทำย้อนหลังใช้เกณฑ์ล่าช้าแทนการหักตามการขาดเรียน */
+ const _aa=attAdj;attAdj=function(s,st){const o=_aa(s,st);if(o&&s&&s.late&&o!==s){for(const k in s.late)if(s[k])o[k]=s[k];o.late=s.late;let e=0,a=0;for(const k of ["team","ind","ws","xt"])if(o[k]){e+=o[k][0];a+=o[k][1]}o.s=a?Math.round(1000*e/a)/100:0}return o};
+ /* ที่มาของคะแนน: แสดงการหักเพราะส่งช้า */
+ /* เกมทีมที่ทำย้อนหลังคนเดียว: บันทึกผลเมื่อจบเกม */
+ const _pf=pfHook;pfHook=function(){_pf.apply(this,arguments);try{if(MODE==="local"&&LATE.solo&&G&&!G.__lateSaved){const mod=LATE.solo.mod;
+  if(mod==="c4"&&curMod()==="cpm"&&G.cp?.st===5){const s=cpScores(G);G.__lateSaved=1;savePf("c4",{score:s.total,max:8,parts:{quiz:s.quiz,wbs:s.wbs,poker:s.poker},mine:myShareCp(G),solo:1,late:1})}
+  else if((mod==="c1"||mod==="c6")&&curMod()!=="cpm"&&G.ph==="end"){G.__lateSaved=1;savePf(mod,{score:calcScore(G),sp:G.sp,sat:G.sat,bug:G.bug,solo:1,late:1})}}}catch(e){console.error(e)}};
+ /* โหลดกำหนดส่ง · เมนูอาจารย์ · เติมกำหนดส่งอัตโนมัติ */
+ const _r=render;render=function(){const r=_r.apply(this,arguments);try{lateSubscribe();if(AUTH.teacher){const nav=document.querySelector(".v21-nav");if(nav&&!$("nLate")){const b=document.createElement("button");b.className="nb";b.id="nLate";b.innerHTML="⏰ กำหนดส่ง";b.onclick=openLateAdmin;const ref=$("nStu")||$("tOut");ref?nav.insertBefore(b,ref):nav.appendChild(b)}
+  if(!LATE.auto){LATE.auto=1;setTimeout(()=>lateAutoDue(false),1500)}}}catch(e){console.error(e)}return r};
 })();
 
 try{authInit()}catch(e){console.error(e)}
