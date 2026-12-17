@@ -3477,6 +3477,152 @@ function lloClassH(){const C=lloClass(),ids=LLO.filter(L=>C[L.id]);if(!ids.lengt
  openActScores=async function(back,X){X=X||await rpLoad();const r=await _oa.call(this,back,X);try{const tb=document.querySelector("#sheet .sh");if(tb&&!document.getElementById("lloStu")){const h=lloStudentH(X);if(h){const p=tb.nextElementSibling;(p||tb).insertAdjacentHTML("afterend",`<div id="lloStu">${h}</div>`)}}}catch(e){console.error(e)}return r};
 })();
 
+/* ===== v21: ใบงานบทที่ 4 · WBS + Gantt (รายบุคคล) · บันทึกร่างแยกทีละส่วน =====
+   ข้อมูล: portfolio/<uid>/w4 = {v:1,by,name,at,sub,p:{wbs,est,cpm,gan},sv:{wbs,est,cpm,gan}}
+   คะแนน: marks/<sid>/w4r = {at,wbs,est,cpm,gan,tot,cm} และ marks/<sid>/ws/4 = tot (เต็ม 3)
+   เปิด–ปิดที่ xt/open/w4 (ปุ่มเปิด/ปิดในหน้าสอนสดบทที่ 4) */
+const W4P=[["wbs","1 · WBS","แตกงานของโครงการเป็น 3 ระดับ"],["est","2 · ประมาณเวลา (PERT)","กิจกรรม งานก่อนหน้า และเวลา O M P"],["cpm","3 · เส้นทางวิกฤต (CPM)","ES EF LS LF และเส้นทางวิกฤต"],["gan","4 · Gantt Chart","วันเริ่มและระยะเวลาของแต่ละกิจกรรม"]];
+const W4RUB=[["wbs","WBS",1],["est","PERT",0.5],["cpm","เส้นทางวิกฤต",1],["gan","Gantt Chart",0.5]];
+const W4N=8,W4ID="ABCDEFGH".split(""),W4S={d:null,ro:false,pv:false,gr:null,dirty:{},op:null};
+const w4r2=x=>Math.round(x*100)/100;
+const w4num=v=>{const n=parseFloat(String(v??"").replace(",","."));return isFinite(n)?n:null};
+const w4te=r=>{const o=w4num(r?.o),m=w4num(r?.m),p=w4num(r?.p);return o!=null&&m!=null&&p!=null?w4r2((o+4*m+p)/6):null};
+const w4hm=t=>t?new Date(t).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"}):"";
+const w4arr=x=>Array.isArray(x)?x:(x&&typeof x==="object")?Object.keys(x).map(Number).filter(n=>n>=0).sort((a,b)=>a-b).reduce((a,k)=>{a[k]=x[k];return a},[]):[];
+function w4xNorm(d){d=d||{};d.p=d.p||{};for(const [k] of W4P)d.p[k]=d.p[k]||{};d.p.est.rows=w4arr(d.p.est.rows);d.sv=d.sv||{};return d}
+function w4Acts(est){return w4arr(est?.rows).map((r,i)=>({...(r||{}),id:W4ID[i]})).filter(r=>(r.n||"").trim())}
+function w4Cpm(est){const A=w4Acts(est);if(!A.length)return{err:"ยังไม่มีกิจกรรมในส่วนที่ 2"};
+ const ids=new Set(A.map(a=>a.id)),te={},pre={};
+ for(const a of A){te[a.id]=w4te(a);if(te[a.id]==null)return{err:`กิจกรรม ${a.id} ยังกรอกเวลา O M P ไม่ครบ`};
+  pre[a.id]=String(a.pre||"").toUpperCase().split(/[^A-H]+/).filter(Boolean);
+  for(const p of pre[a.id])if(!ids.has(p))return{err:`กิจกรรม ${a.id} อ้างงานก่อนหน้า ${p} ที่ไม่มีในตาราง`}}
+ const seen={},order=[];const visit=id=>{if(seen[id]===2)return true;if(seen[id]===1)return false;seen[id]=1;for(const p of pre[id])if(!visit(p))return false;seen[id]=2;order.push(id);return true};
+ for(const a of A)if(!visit(a.id))return{err:"งานก่อนหน้าวนกันเป็นวง ตรวจช่องงานก่อนหน้าอีกครั้ง"};
+ const es={},ef={},ls={},lf={};for(const id of order){es[id]=pre[id].length?Math.max(...pre[id].map(p=>ef[p])):0;ef[id]=w4r2(es[id]+te[id])}
+ const end=Math.max(...order.map(id=>ef[id]));
+ for(const id of order.slice().reverse()){const suc=order.filter(x=>pre[x].includes(id));lf[id]=suc.length?Math.min(...suc.map(x=>ls[x])):end;ls[id]=w4r2(lf[id]-te[id])}
+ const rows={};for(const id of order)rows[id]={es:es[id],ef:ef[id],ls:ls[id],lf:lf[id],sl:w4r2(ls[id]-es[id])};
+ return{rows,end,te,path:A.map(a=>a.id).filter(id=>Math.abs(rows[id].sl)<0.01)}}
+function w4Check(d){d=w4xNorm(d);const K=w4Cpm(d.p.est);if(K.err)return{err:K.err};let ok=0,n=0;const cell={};
+ for(const id in K.rows){const s=d.p.cpm?.[id]||{};for(const f of ["es","ef","ls","lf"]){const v=w4num(s[f]);n++;const g=v!=null&&Math.abs(v-K.rows[id][f])<=0.05;if(g)ok++;cell[id+f]=v==null?null:g}}
+ const sp=String(d.p.cpm?.path||"").toUpperCase().split(/[^A-H]+/).filter(Boolean);
+ const path=sp.length>0&&sp.join()===K.path.join();return{K,ok,n,pct:n?Math.round(100*ok/n):0,path,cell}}
+const w4Back=()=>W4S.pv?(typeof openDemoHub==="function"?openDemoHub():closeSheet()):(typeof openXt==="function"?openXt():closeSheet());
+function w4BkKey(){return"sq.w4bk."+(AUTH.u?.uid||"pv")}
+
+async function openW4(pv){const u=AUTH.u;W4S.pv=!!(pv&&AUTH.teacher);W4S.dirty={};W4S.note="";let d={},op=W4S.pv?true:null,gr=null;
+ if(!W4S.pv){if(!u||!AUTH.prof?.sid){toast("เข้าสู่ระบบและยืนยันรหัสนิสิตก่อน");return}
+  openSheet(`<div class="sh"><h2>📝 ใบงานบทที่ 4</h2><button id="w4B0">กลับ</button></div><p><span class="wait"></span> กำลังโหลดร่างล่าสุด…</p>`);$("w4B0").onclick=w4Back;
+  try{d=(await DB.ref(`portfolio/${u.uid}/w4`).once("value")).val()||{};op=(await DB.ref("xt/open/w4").once("value")).val()}catch(e){toast("โหลดจากระบบไม่ได้ · ตรวจอินเทอร์เน็ต")}
+  try{gr=(await DB.ref(`marks/${AUTH.prof.sid}/w4r`).once("value")).val()}catch(e){}
+  if(op!==true&&!d.at&&!gr){toast("อาจารย์ยังไม่เปิดใบงานบทที่ 4");w4Back();return}
+  d=w4xNorm(d);
+  try{const bk=JSON.parse(localStorage.getItem(w4BkKey())||"null");if(bk&&op===true&&!gr&&(bk.at||0)>(d.at||0)&&bk.p){for(const k of Object.keys(bk.dirty||{}))if(bk.p[k])d.p[k]=bk.p[k];W4S.dirty={...(bk.dirty||{})};W4S.note=`กู้ข้อความที่พิมพ์ไว้ในเครื่องนี้ (${w4hm(bk.at)}) ซึ่งยังไม่ได้บันทึกร่างขึ้นระบบ · กด “บันทึกร่างส่วนนี้” ในส่วนที่มีป้าย “ยังไม่บันทึก”`}}catch(e){}}
+ else d=w4xNorm(W4S.pvd||{});
+ W4S.d=d;W4S.gr=gr;W4S.op=op;W4S.ro=!W4S.pv&&(op!==true||!!gr);w4Render()}
+
+function w4Collect(){const d=W4S.d,g=id=>$(id)?.value??"";if(!$("w4wbs"))return d;
+ d.p.wbs={prj:g("w4prj"),txt:g("w4wbs")};
+ d.p.est={rows:W4ID.map((id,i)=>({n:g("w4n_"+i),pre:g("w4pre_"+i).toUpperCase(),o:g("w4o_"+i),m:g("w4m_"+i),p:g("w4p_"+i)}))};
+ const cp={path:g("w4path")};for(const id of W4ID)if($("w4es_"+id))cp[id]={es:g("w4es_"+id),ef:g("w4ef_"+id),ls:g("w4ls_"+id),lf:g("w4lf_"+id)};else if(d.p.cpm?.[id])cp[id]=d.p.cpm[id];d.p.cpm=cp;
+ const gn={note:g("w4gnote")};for(const id of W4ID)if($("w4gs_"+id))gn[id]={s:g("w4gs_"+id),d:g("w4gd_"+id)};else if(d.p.gan?.[id])gn[id]=d.p.gan[id];d.p.gan=gn;return d}
+function w4Backup(){if(W4S.pv||W4S.ro)return;try{localStorage.setItem(w4BkKey(),JSON.stringify({at:Date.now(),p:W4S.d.p,dirty:W4S.dirty}))}catch(e){}}
+
+function w4GanttH(d){const A=w4Acts(d.p.est),R=A.map(a=>({id:a.id,n:a.n,s:w4num(d.p.gan?.[a.id]?.s),du:w4num(d.p.gan?.[a.id]?.d)})).filter(r=>r.s!=null&&r.du!=null&&r.du>0);
+ if(!R.length)return`<p class="muted" style="font-size:12.5px;margin:6px 0 0">กรอกวันเริ่มและระยะเวลา แล้วกราฟจะแสดงที่นี่</p>`;
+ const K=w4Cpm(d.p.est),cp=new Set(K.path||[]),mx=Math.max(...R.map(r=>r.s+r.du),1);
+ return`<div style="margin-top:8px;font-size:12px">${R.map(r=>`<div style="display:flex;align-items:center;gap:6px;margin:3px 0"><b style="width:18px">${r.id}</b><div style="flex:1;position:relative;height:16px;background:var(--line);border-radius:4px"><div style="position:absolute;left:${100*r.s/mx}%;width:${Math.max(1.5,100*r.du/mx)}%;top:0;bottom:0;border-radius:4px;background:${cp.has(r.id)?"#C2560F":"#17325C"}"></div></div><span style="width:62px;text-align:right">วัน ${r.s}–${w4r2(r.s+r.du)}</span></div>`).join("")}
+ <div class="muted" style="margin-top:4px">แถบสีส้ม = กิจกรรมบนเส้นทางวิกฤต (คำนวณจากส่วนที่ 2) · เริ่มนับวันที่ 0</div></div>`}
+
+function w4Render(){const d=W4S.d,ro=W4S.ro,dis=ro?" disabled":"",v=x=>esc(x??""),gr=W4S.gr;
+ const inp=(id,val,ph,st)=>`<input class="w3in" id="${id}" value="${v(val)}" placeholder="${v(ph||"")}" style="${st||""}"${dis}>`;
+ const sv=k=>W4S.dirty[k]?`<span class="bdg low">ยังไม่บันทึก</span>`:d.sv?.[k]?`<span class="bdg ok">บันทึกร่างแล้ว ${w4hm(d.sv[k])}</span>`:`<span class="bdg lock">ยังไม่มีร่าง</span>`;
+ const foot=k=>ro?"":`<div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap"><span id="w4st_${k}">${sv(k)}</span><button class="pri" data-w4sv="${k}">💾 บันทึกร่างส่วนนี้</button></div>`;
+ const sec=(k,i,body)=>`<details class="tbox" style="margin-bottom:10px" ${i===0||W4S.dirty[k]||!d.sv?.[k]?"open":""}><summary style="cursor:pointer"><b>${W4P[i][1]}</b> <span class="muted" style="font-size:12.5px">· ${W4P[i][2]}</span> ${ro?"":`<span id="w4sm_${k}">${sv(k)}</span>`}</summary><div style="margin-top:8px">${body}</div>${foot(k)}</details>`;
+ const rows=w4arr(d.p.est.rows),A=w4Acts(d.p.est),K=w4Cpm(d.p.est),num="width:58px;text-align:center;padding:6px 4px";
+ const p1=`<label style="font-size:13px">ชื่อโครงการ</label>${inp("w4prj",d.p.wbs.prj,"เช่น ระบบ SCIBeacon หรือโครงงานของทีม")}
+  <label style="font-size:13px;display:block;margin-top:8px">WBS หนึ่งบรรทัดต่อหนึ่งงาน ใส่รหัสลำดับ (1.0 = ระดับ 1 · 1.1 = ระดับ 2 · 1.1.1 = ระดับ 3)</label>
+  <textarea class="w3in" id="w4wbs" rows="9" placeholder="1.0 วิเคราะห์ความต้องการ&#10;1.1 สัมภาษณ์ผู้ใช้&#10;1.1.1 เตรียมคำถาม&#10;2.0 ออกแบบระบบ"${dis}>${v(d.p.wbs.txt)}</textarea>`;
+ const p2=`<p class="muted" style="font-size:12.5px;margin:0 0 6px">ใส่กิจกรรมระดับล่างสุดจาก WBS สูงสุด ${W4N} กิจกรรม · งานก่อนหน้าใส่ตัวอักษร เช่น A,B · เวลาเป็นวัน · TE = (O + 4M + P) ÷ 6</p>
+  ${W4ID.map((id,i)=>{const r=rows[i]||{},te=w4te(r);return`<div style="border-top:1px solid var(--line);padding:6px 0"><div class="row" style="gap:6px;align-items:center"><b style="width:18px">${id}</b>${inp("w4n_"+i,r.n,"ชื่อกิจกรรม","flex:1")}</div>
+   <div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap;align-items:center;padding-left:24px"><span style="font-size:12.5px">ก่อนหน้า</span>${inp("w4pre_"+i,r.pre,"–",num)}<span style="font-size:12.5px">O</span>${inp("w4o_"+i,r.o,"",num)}<span style="font-size:12.5px">M</span>${inp("w4m_"+i,r.m,"",num)}<span style="font-size:12.5px">P</span>${inp("w4p_"+i,r.p,"",num)}<span style="font-size:12.5px">TE <b id="w4te_${i}">${te??"–"}</b></span></div></div>`}).join("")}`;
+ const p3=A.length?`<p class="muted" style="font-size:12.5px;margin:0 0 6px">คำนวณเองจาก TE ในส่วนที่ 2 · เริ่มโครงการวันที่ 0 · ถ้าเปลี่ยนกิจกรรมในส่วนที่ 2 ให้กด “↻ ปรับตาราง”</p>
+  <div class="tw"><table class="score" style="min-width:0"><tr><th>งาน</th><th>TE</th><th>ES</th><th>EF</th><th>LS</th><th>LF</th></tr>${A.map(a=>{const c=d.p.cpm?.[a.id]||{};return`<tr><td><b>${a.id}</b></td><td class="r">${w4te(a)??"–"}</td>${["es","ef","ls","lf"].map(f=>`<td>${inp(`w4${f}_${a.id}`,c[f],"","width:52px;text-align:center;padding:5px 2px")}</td>`).join("")}</tr>`}).join("")}</table></div>
+  <label style="font-size:13px;display:block;margin-top:8px">เส้นทางวิกฤต (เช่น A-C-E)</label>${inp("w4path",d.p.cpm?.path,"A-C-E")}
+  ${ro?"":`<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="ghost" id="w4ref">↻ ปรับตาราง</button><button class="ghost" id="w4chk">✔ ตรวจคำตอบ</button></div><div id="w4chkR" style="font-size:13px;margin-top:6px"></div>`}`:`<p class="muted">กรอกกิจกรรมในส่วนที่ 2 แล้วกด “บันทึกร่างส่วนนี้” หรือ <button class="ghost" id="w4ref">↻ ปรับตาราง</button></p>`;
+ const p4=A.length?`<p class="muted" style="font-size:12.5px;margin:0 0 6px">วันเริ่มนับจากวันที่ 0 · ระยะเวลาเป็นวัน (ใช้ TE หรือปัดเป็นจำนวนเต็มได้)</p>
+  ${A.map(a=>{const g=d.p.gan?.[a.id]||{};return`<div class="row" style="gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap"><b style="width:18px">${a.id}</b><span style="flex:1;min-width:120px;font-size:13px">${esc(a.n)}</span><span style="font-size:12.5px">เริ่ม</span>${inp("w4gs_"+a.id,g.s,"",num)}<span style="font-size:12.5px">นาน</span>${inp("w4gd_"+a.id,g.d,"",num)}</div>`}).join("")}
+  <div id="w4gan">${w4GanttH(d)}</div><label style="font-size:13px;display:block;margin-top:8px">หมายเหตุ / Milestone</label>${inp("w4gnote",d.p.gan?.note,"เช่น ส่งต้นแบบวันที่ 20")}`:`<p class="muted">กรอกกิจกรรมในส่วนที่ 2 ก่อน</p>`;
+ const grBox=gr?`<div class="tbox" style="border-left:4px solid #2e7d4f;margin-bottom:10px"><b>ผลการตรวจ ${gr.tot}/3</b> · ${W4RUB.map(([k,n,m])=>`${n} ${gr[k]??"-"}/${m}`).join(" · ")}${gr.cm?`<div style="margin-top:4px">💬 ${esc(gr.cm)}</div>`:""}</div>`:"";
+ openSheet(`<div class="sh"><h2>📝 ใบงานบทที่ 4 · WBS + Gantt</h2><button id="w4B">กลับ</button></div>
+ ${W4S.pv?`<p class="note">โหมดทดลอง · ไม่บันทึกขึ้นระบบ</p>`:""}
+ <p class="muted" style="margin-top:0">งานรายบุคคล 4 ส่วน · บันทึกร่างได้ทีละส่วนและกลับมาแก้ได้จนกว่าจะส่ง · ระบบเก็บข้อความที่กำลังพิมพ์ไว้ในเครื่องนี้ด้วย</p>
+ ${grBox}${W4S.note?`<p class="note warn">${esc(W4S.note)}</p>`:""}${ro&&!gr?`<p class="note warn">${W4S.op===false?"อาจารย์ปิดใบงานแล้ว · ดูได้อย่างเดียว":"ดูได้อย่างเดียว"}</p>`:""}
+ ${d.sub?`<p class="note">✅ ส่งแล้ว ${new Date(d.sub).toLocaleString("th-TH")}${ro?"":" · แก้แล้วส่งใหม่ได้จนกว่าอาจารย์ปิดใบงาน"}</p>`:""}
+ ${sec("wbs",0,p1)}${sec("est",1,p2)}${sec("cpm",2,p3)}${sec("gan",3,p4)}
+ ${ro?"":`<button class="pri big" id="w4sub" style="width:100%">📤 ${d.sub?"ส่งใบงานอีกครั้ง":"ส่งใบงาน"}</button><p class="muted" style="font-size:12.5px;text-align:center;margin:6px 0 0">การส่งจะบันทึกทุกส่วนตามที่เห็นบนจอ</p>`}`);
+ $("w4B").onclick=()=>{if(!ro&&Object.keys(W4S.dirty).length&&!confirm("มีส่วนที่ยังไม่ได้บันทึกร่างขึ้นระบบ (ข้อความยังเก็บในเครื่องนี้) ออกจากหน้านี้หรือไม่"))return;w4Back()};
+ if(ro)return;
+ const secOf=id=>id==="w4prj"||id==="w4wbs"?"wbs":/^w4(n|pre|o|m|p)_\d$/.test(id)?"est":/^w4(es|ef|ls|lf)_|^w4path$/.test(id)?"cpm":/^w4g/.test(id)?"gan":null;
+ document.querySelectorAll("#sheet .w3in").forEach(el=>{el.addEventListener("input",()=>{const k=secOf(el.id);if(!k)return;w4Collect();if(!W4S.dirty[k]){W4S.dirty[k]=1;$("w4st_"+k)&&($("w4st_"+k).innerHTML=`<span class="bdg low">ยังไม่บันทึก</span>`);$("w4sm_"+k)&&($("w4sm_"+k).innerHTML=`<span class="bdg low">ยังไม่บันทึก</span>`)}
+  const m=el.id.match(/^w4[omp]_(\d)$/);if(m)$("w4te_"+m[1]).textContent=w4te(W4S.d.p.est.rows[+m[1]])??"–";
+  if(k==="gan")$("w4gan").innerHTML=w4GanttH(W4S.d);clearTimeout(W4S.bt);W4S.bt=setTimeout(w4Backup,600)})});
+ document.querySelectorAll("[data-w4sv]").forEach(b=>b.onclick=()=>w4Save(b.dataset.w4sv,b));
+ $("w4ref")&&($("w4ref").onclick=()=>{w4Collect();w4Render()});
+ $("w4chk")&&($("w4chk").onclick=()=>{w4Collect();const c=w4Check(W4S.d);if(c.err){$("w4chkR").textContent=c.err;return}
+  for(const id in c.K.rows)for(const f of ["es","ef","ls","lf"]){const el=$(`w4${f}_${id}`);if(el)el.style.background=c.cell[id+f]==null?"":c.cell[id+f]?"#E7F4EC":"#FDEBDD"}
+  $("w4chkR").innerHTML=`ถูก ${c.ok}/${c.n} ช่อง (${c.pct}%) · เส้นทางวิกฤต${c.path?" ✓ ถูกต้อง":" ✗ ยังไม่ถูก"} <span class="muted">· ช่องสีส้มให้คำนวณใหม่ (ระบบไม่บอกคำตอบ)</span>`});
+ $("w4sub").onclick=()=>w4Submit()}
+
+async function w4Save(k,b){w4Collect();if(W4S.pv){W4S.pvd=W4S.d;delete W4S.dirty[k];W4S.d.sv[k]=Date.now();toast("โหมดทดลอง · ไม่บันทึกขึ้นระบบ");w4Render();return}
+ const u=AUTH.u,t=Date.now();if(b)b.disabled=true;
+ try{await DB.ref(`portfolio/${u.uid}/w4`).update({v:1,by:AUTH.prof.sid,name:AUTH.prof?.name||u.displayName||"",at:t,[`p/${k}`]:W4S.d.p[k],[`sv/${k}`]:t});
+  W4S.d.sv[k]=t;W4S.d.at=t;delete W4S.dirty[k];w4Backup();toast(`บันทึกร่าง${W4P.find(x=>x[0]===k)[1].replace(/^\d+ · /," ")}แล้ว`);w4Render()}
+ catch(e){toast("บันทึกไม่ได้ · ตรวจอินเทอร์เน็ต ข้อความยังเก็บในเครื่องนี้");if(b)b.disabled=false}}
+async function w4Submit(){w4Collect();const d=W4S.d,empty=W4P.filter(([k])=>k==="wbs"?!(d.p.wbs.txt||"").trim():k==="est"?!w4Acts(d.p.est).length:k==="cpm"?!Object.keys(d.p.cpm||{}).some(id=>id!=="path"&&Object.values(d.p.cpm[id]||{}).some(x=>String(x).trim())):!Object.keys(d.p.gan||{}).some(id=>id!=="note"&&d.p.gan[id]?.s!==""&&d.p.gan[id]?.s!=null)).map(x=>x[1]);
+ if(!confirm(empty.length?`ยังไม่ได้ทำ ${empty.join(", ")} · ส่งใบงานเลยหรือไม่`:"ส่งใบงานบทที่ 4 หรือไม่"))return;
+ if(W4S.pv){d.sub=Date.now();W4S.pvd=d;W4S.dirty={};toast("โหมดทดลอง · ไม่บันทึกขึ้นระบบ");w4Render();return}
+ const u=AUTH.u,t=Date.now(),up={v:1,by:AUTH.prof.sid,name:AUTH.prof?.name||u.displayName||"",at:t,sub:t};for(const [k] of W4P){up["p/"+k]=d.p[k];up["sv/"+k]=t}
+ try{await DB.ref(`portfolio/${u.uid}/w4`).update(up);d.sub=t;d.at=t;for(const [k] of W4P)d.sv[k]=t;W4S.dirty={};try{localStorage.removeItem(w4BkKey())}catch(e){}toast("ส่งใบงานบทที่ 4 แล้ว");w4Render()}
+ catch(e){toast("ส่งไม่ได้ · ตรวจอินเทอร์เน็ต ข้อความยังเก็บในเครื่องนี้")}}
+
+function w4View(w){const d=w4xNorm(JSON.parse(JSON.stringify(w||{}))),A=w4Acts(d.p.est),c=w4Check(d);
+ return`<div style="font-size:13px"><b>1 · WBS</b> ${esc(d.p.wbs.prj||"")}<pre style="white-space:pre-wrap;font-family:inherit;margin:4px 0 8px">${esc(d.p.wbs.txt||"–")}</pre>
+ <b>2–3 · PERT และ CPM</b><div class="tw"><table class="score" style="min-width:0"><tr><th>งาน</th><th>ชื่อ</th><th>ก่อนหน้า</th><th>O/M/P</th><th>TE</th><th>ES/EF/LS/LF (นิสิต)</th><th>เฉลย</th></tr>
+ ${A.map(a=>{const s=d.p.cpm?.[a.id]||{},k=c.K?.rows?.[a.id];return`<tr><td>${a.id}</td><td>${esc(a.n)}</td><td>${esc(a.pre||"–")}</td><td>${esc([a.o,a.m,a.p].join("/"))}</td><td class="r">${w4te(a)??"–"}</td><td>${["es","ef","ls","lf"].map(f=>`<span style="color:${c.cell?.[a.id+f]===false?"#C2560F":"inherit"}">${esc(s[f]??"–")}</span>`).join(" / ")}</td><td class="muted">${k?`${k.es}/${k.ef}/${k.ls}/${k.lf}`:"–"}</td></tr>`}).join("")}</table></div>
+ <div>เส้นทางวิกฤตของนิสิต: <b>${esc(d.p.cpm?.path||"–")}</b> · เฉลยจากข้อมูลของนิสิต: ${c.K?.path?c.K.path.join("-"):esc(c.err||"–")}</div>
+ <b style="display:block;margin-top:8px">4 · Gantt</b>${w4GanttH(d)}${d.p.gan?.note?`<div>หมายเหตุ: ${esc(d.p.gan.note)}</div>`:""}</div>`}
+
+async function w4Class(){openSheet(`<div class="sh"><h2>📝 ตรวจใบงานบทที่ 4</h2><button onclick="typeof openXtAdmin==='function'?openXtAdmin():closeSheet()">กลับ</button></div><p><span class="wait"></span> กำลังโหลด…</p>`);
+ let pf={},ro={},mk={};try{[pf,ro,mk]=(await Promise.all(["portfolio","rosters","marks"].map(p=>DB.ref(p).once("value")))).map(x=>x.val()||{})}catch(e){toast("อ่านข้อมูลไม่ได้ ตรวจสิทธิ์อาจารย์")}
+ const L=Object.entries(pf).map(([uid,x])=>[uid,x?.w4]).filter(([,w])=>w&&w.at).sort((a,b)=>String(a[1].by).localeCompare(String(b[1].by)));
+ const card=([uid,w])=>{const sid=w.by,g=mk[sid]?.w4r||{},c=w4Check(w),sv=Object.keys(w.sv||{}).length;
+  return`<div class="tbox" style="margin-bottom:10px"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><div><b>${esc(sid)}</b> ${esc(ro[sid]?.n||w.name||"")} · ${w.sub?`ส่งแล้ว ${new Date(w.sub).toLocaleString("th-TH")}`:`<span style="color:#9A4108">ยังเป็นร่าง ${sv}/4 ส่วน · ${new Date(w.at).toLocaleString("th-TH")}</span>`}</div>${g.tot!=null?`<span class="pill">ตรวจแล้ว ${g.tot}/3</span>`:""}</div>
+  <div style="font-size:13px;margin:4px 0">ตรวจอัตโนมัติ: ${c.err?esc(c.err):`CPM ถูก ${c.ok}/${c.n} ช่อง (${c.pct}%) · เส้นทางวิกฤต${c.path?" ✓":" ✗"}`}</div>
+  <details><summary>ดูใบงานทั้งหมด</summary>${w4View(w)}</details>
+  <div class="row" style="gap:6px;align-items:flex-end;margin-top:6px;flex-wrap:wrap">${W4RUB.map(([k,n,m])=>`<label style="font-size:13px">${n} /${m}<br><input class="w3in" data-w4g="${esc(sid)}|${k}" type="number" min="0" max="${m}" step="0.25" value="${g[k]??""}" style="width:70px"></label>`).join("")}
+  <input class="w3in" data-w4cm="${esc(sid)}" placeholder="ข้อเสนอแนะถึงนิสิต" value="${esc(g.cm||"")}" style="flex:1;min-width:180px"><button class="pri" data-w4gs="${esc(sid)}">บันทึก</button></div></div>`};
+ openSheet(`<div class="sh"><h2>📝 ตรวจใบงานบทที่ 4 (${L.length})</h2><button onclick="typeof openXtAdmin==='function'?openXtAdmin():closeSheet()">กลับ</button></div>
+ <p class="muted" style="margin-top:0">งานรายบุคคล · เกณฑ์ WBS 1 · PERT 0.5 · เส้นทางวิกฤต 1 · Gantt 0.5 = 3 คะแนน · ตรวจอัตโนมัติเทียบ CPM กับข้อมูลที่นิสิตกรอกเอง</p>
+ ${L.length?L.map(card).join(""):`<p class="muted">ยังไม่มีนิสิตบันทึกร่าง</p>`}`);
+ document.querySelectorAll("[data-w4gs]").forEach(b=>b.onclick=async()=>{const sid=b.dataset.w4gs,o={at:Date.now()};let tot=0;
+  for(const [k,,m] of W4RUB){const el=document.querySelector(`[data-w4g="${CSS.escape(sid)}|${k}"]`),x=w4num(el?.value);if(x==null||x<0||x>m){toast(`กรอก ${k.toUpperCase()} ให้อยู่ระหว่าง 0–${m}`);return}o[k]=x;tot+=x}
+  o.tot=w4r2(tot);o.cm=document.querySelector(`[data-w4cm="${CSS.escape(sid)}"]`)?.value||"";b.disabled=true;
+  try{await DB.ref("marks/"+sid).update({w4r:o,"ws/4":o.tot});toast(`บันทึก ${sid} · ${o.tot}/3`);w4Class()}catch(e){toast("บันทึกไม่ได้ ต้องเป็นบัญชีอาจารย์");b.disabled=false}})}
+
+(function(){
+ CH_GAMES[4]=CH_GAMES[4]||[];if(!CH_GAMES[4].some(g=>g.k==="w4"))CH_GAMES[4].push({k:"w4",t:"ใบงาน WBS + Gantt (รายบุคคล)",ic:"📝",type:"ws",demo:()=>openW4(true),res:()=>w4Class(),resT:"ตรวจใบงาน"});
+ const _ad=actDone;actDone=function(g,m){if(g.k==="w4"){const w=(m||{}).w4;return w?.sub?"ส่งแล้ว":w?.sv?`ร่าง ${Object.keys(w.sv).length}/4 ส่วน`:""}return _ad.apply(this,arguments)};
+ const _ac=actCount;actCount=function(g,P){if(g.k==="w4")return P.filter(p=>p&&p.w4?.sub).length;return _ac.apply(this,arguments)};
+ const _ag=actGo;actGo=function(g,m,pv){if(g.k==="w4")return openW4(pv);return _ag.apply(this,arguments)};
+ /* บทที่ 4: ใบงานเป็นงานรายบุคคล ขาดเรียนคิด 75% แทน 0 */
+ const _cs=chScore;chScore=function(ch){const o=_cs.apply(this,arguments);if(ch===4&&o&&o.ws)o.wsInd=1;return o};
+ const _aa=attAdj;attAdj=function(s,st){const o=_aa(s,st);if(o&&s&&s.wsInd&&s.ws&&st==="absent"){o.ws=[r1(s.ws[0]*.75),s.ws[1]];let e=0,a=0;for(const k of ["team","ind","ws","xt"])if(o[k]){e+=o[k][0];a+=o[k][1]}o.s=r1(10*e/a)}return o};
+ const _ai=acItems;acItems=function(X,ch){const L=_ai.apply(this,arguments);if(ch!==4)return L;const m=X.mine||{},mk=X.mk||{},op=X.op||{},s=X.S?.ch?.[4]||{},w=m.w4,g=mk.w4r,i=L.findIndex(a=>a.k==="ws");if(i<0)return L;
+  L[i]={...L[i],t:"ใบงานบทที่ 4 · WBS + Gantt (รายบุคคล)",st:s.ws?["ได้คะแนนแล้ว","ok"]:w?.sub?["รออาจารย์ตรวจ","wait"]:op.w4===true?["ยังไม่ได้ส่ง","low"]:L[i].st,
+   d:g?`${W4RUB.map(([k,n,mx])=>`${n} ${g[k]??"-"}/${mx}`).join(" · ")} → ${g.tot}/3${g.cm?`<div class="why" style="margin-top:4px">💬 ${esc(g.cm)}</div>`:""}`:w?.sub?`ส่งเมื่อ ${new Date(w.sub).toLocaleString("th-TH")} · รออาจารย์ตรวจ`:w?.sv?`บันทึกร่างแล้ว ${Object.keys(w.sv).length}/4 ส่วน · ยังไม่ส่ง`:"งานรายบุคคล 4 ส่วน · บันทึกร่างได้ทีละส่วน"};return L};
+})();
+
 try{authInit()}catch(e){console.error(e)}
 try{const qp=new URLSearchParams(location.search);const dm=qp.get("demo");if(qp.get("teach"))startTeach();else if(dm)startDemo(dm);else render()}catch(e){render()}
 </script>
