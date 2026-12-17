@@ -3267,7 +3267,7 @@ renderTHome=function(app){const u=AUTH.u,ta=!AUTH.teacher&&AUTH.ta;NAV.back=null
   <nav class="v21-nav" aria-label="เมนูผู้สอน">
    ${nb("nHome","🏠","หน้าหลัก","on")}
    ${nb("tCls","🏫","กิจกรรมในชั้นเรียน")}
-   ${ta?"":nb("nCh","🗂️","บทเรียนและเกม")+nb("tScore","📊","คะแนนและรายงาน")+nb("nAtt","📋","การเข้าเรียน")+nb("tSet","⚙️","ตั้งค่า")+nb("tPv","👁️","มุมมองนิสิต")}
+   ${ta?"":nb("nCh","🗂️","บทเรียนและเกม")+nb("tScore","📊","คะแนนและรายงาน")+nb("nAtt","📋","การเข้าเรียน")+nb("tSet","⚙️","ตั้งค่า")}
    ${nb("tOut","↩️","ออกจากระบบ","out")}
   </nav>
   <div class="v21-main">
@@ -3282,7 +3282,7 @@ renderTHome=function(app){const u=AUTH.u,ta=!AUTH.teacher&&AUTH.ta;NAV.back=null
  const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
  on("nHome",()=>{closeSheet();window.scrollTo({top:0,behavior:"smooth"})});
  on("tOut",()=>signOutNow());on("tCls",()=>openClass());on("v21Start",()=>openClass());on("gCls",()=>openClass());
- if(!ta){on("tScore",openRoster);on("gScore",openRoster);on("tSet",openSettings);on("tPv",openStudentPreview);
+ if(!ta){on("tScore",openRoster);on("gScore",openRoster);on("tSet",openSettings);
   const ch=()=>{NAV.back=null;openXtAdminV19()};on("nCh",ch);on("gCh",ch);
   on("nAtt",()=>openAttHistory());on("gAtt",()=>openAttHistory());
   on("gDemo",()=>{NAV.back=null;openDemoHub()});on("gRoom",()=>{NAV.back=null;openStartClass()});
