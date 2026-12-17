@@ -3869,6 +3869,80 @@ function lateHowH(s){if(!s?.late)return"";return`<div class="note warn" style="f
   if(!LATE.auto){LATE.auto=1;setTimeout(()=>lateAutoDue(false),1500)}}}catch(e){console.error(e)}return r};
 })();
 
+/* ===== v21: จัดการคาบเรียน + ประกาศถึงนิสิต =====
+   - คาบที่ยกเลิก (void) หรือย้ายแล้ว (moved) ถูกกรองออกจากทุกหน้าที่อ่าน sessions → ไม่นับการเข้าเรียนและคะแนน
+   - อาจารย์: "🛠️ จัดการคาบ" ย้ายคาบจากรหัสกลุ่มเดิม · ยกเลิก/คืนคาบ · แก้บท (บทมีผลต่อคะแนนรายบทเมื่อขาดเรียน)
+   - อาจารย์: "📣 ประกาศถึงนิสิต" (xt/notice) · นิสิตเห็นแถบประกาศบนหน้าแรก */
+const ATT_HIDE=new Set(["void","moved"]);
+const ATT_FIX={title:"ปรับข้อมูลตามที่อาจารย์ยืนยัน (17 ธ.ค. 69)",steps:[
+ {act:"move",id:"s01w4",t:"26 พ.ย. (ชุดรหัสกลุ่ม 01 ที่อาจารย์เลือก) → กลุ่มปัจจุบัน"},
+ {act:"void",id:"s12345w4",t:"26 พ.ย. ชุดซ้ำ (รหัสกลุ่ม 12345) → ยกเลิก"},
+ {act:"move",id:"s12345w1",t:"5 พ.ย. คาบใบเซ็นชื่อ → กลุ่มปัจจุบัน"},
+ {act:"move",id:"s12345w2",t:"12 พ.ย. คาบใบเซ็นชื่อ → กลุ่มปัจจุบัน"},
+ {act:"move",id:"s12345w5",t:"3 ธ.ค. → กลุ่มปัจจุบัน"},
+ {act:"void",id:"sP101w6",t:"16 ธ.ค. คาบที่เปิดผิดตอนกลางคืน (ทุกคนขาด) → ยกเลิก"}]};
+const ATT_ST={open:"เปิดอยู่",closed:"ปิดแล้ว",void:"ยกเลิก",moved:"ย้ายแล้ว"};
+(function(){const _ref=DB.ref.bind(DB);ATT_RAW=async()=>(await _ref("sessions").once("value")).val()||{};
+ DB.ref=function(p){const r=_ref.apply(DB,arguments);if(p!=="sessions")return r;
+  return new Proxy(r,{get(t,k){if(k==="once")return async(...a)=>{const sn=await t.once(...a);const v=sn.val();if(!v||typeof v!=="object")return sn;
+   const f=Object.fromEntries(Object.entries(v).filter(([,x])=>!ATT_HIDE.has(x?.state)));return{val:()=>f,exists:()=>Object.keys(f).length>0,key:sn.key,forEach:cb=>Object.entries(f).forEach(([k,x])=>cb({key:k,val:()=>x}))}};
+   const x=t[k];return typeof x==="function"?x.bind(t):x}})}})();
+var ATT_RAW;
+
+async function attAdmin(act,id,extra){return fnCall("sessionAdmin",{act,id,...(extra||{})})}
+async function openSessAdmin(sec){openSheet(`<div class="sh"><h2>🛠️ จัดการคาบเรียน</h2><button id="saB">กลับ</button></div><p><span class="wait"></span> กำลังโหลด…</p>`);$("saB").onclick=()=>openAttHistory(sec);
+ await v20Load(true);const CO=v20Course(),secs=Object.keys(CO.sections);sec=sec&&CO.sections[sec]?sec:secs[0];let ss={},at={};
+ try{ss=await ATT_RAW();at=(await DB.ref("att").once("value")).val()||{}}catch(e){toast("อ่านข้อมูลไม่ได้");return}
+ const L=Object.entries(ss).sort((a,b)=>String(a[1].date||"").localeCompare(String(b[1].date||""))||a[1].wk-b[1].wk);
+ const cnt=id=>{const c={present:0,late:0,absent:0,leave:0};for(const [sid,v] of Object.entries(at[id]||{}))if(!/^(6999999999|6700000099)$/.test(sid)&&c[v.st]!=null)c[v.st]++;return c};
+ const fixDone=s=>s.act==="move"?ss[s.id]?.state==="moved"||!ss[s.id]:ss[s.id]?.state==="void"||!ss[s.id];
+ const fixAll=ATT_FIX.steps.filter(s=>ss[s.id]||s.act==="void"),fixLeft=ATT_FIX.steps.filter(s=>ss[s.id]&&!fixDone(s));
+ const row=([id,x])=>{const c=cnt(id),cur=CO.sections[x.sec],hide=ATT_HIDE.has(x.state);
+  return`<tr style="${hide?"opacity:.55":""}"><td>${thDate(x.date)}</td><td>${esc(x.sec)}${cur?"":` <span class="bdg">รหัสเดิม</span>`}</td><td>${x.wk}</td>
+  <td>${hide?x.ch:`<select data-sch="${id}">${Object.keys(CH_T).map(c=>`<option value="${c}"${+c===+x.ch?" selected":""}>บท ${c}</option>`).join("")}</select>`}</td>
+  <td>${ATT_ST[x.state]||esc(x.state)}${x.movedTo?` → ${esc(x.movedTo)}`:""}${x.mode==="paper"?" · ใบเซ็นชื่อ":""}</td>
+  <td style="white-space:nowrap">✓${c.present} ส${c.late} ข${c.absent} ล${c.leave}</td>
+  <td style="white-space:nowrap">${!cur&&!hide&&x.state!=="open"?`<button data-smv="${id}">ย้ายเข้า ${esc(sec)}</button>`:""}${x.state==="closed"?`<button class="ghost" data-svd="${id}">ยกเลิกคาบ</button>`:""}${x.state==="void"?`<button class="ghost" data-srs="${id}">คืนคาบ</button>`:""}</td></tr>`};
+ openSheet(`<div class="sh"><h2>🛠️ จัดการคาบเรียน</h2><button id="saB">กลับ</button></div>
+ <p class="muted" style="margin-top:0">คาบที่ "ยกเลิก" หรือ "ย้ายแล้ว" ไม่นับการเข้าเรียนและคะแนน · <b>บทของคาบมีผลต่อคะแนนรายบท</b> (ขาดเรียนบทใด งานทีมและใบงานของบทนั้นเป็น 0) จึงควรตั้งให้ตรงกับที่สอนจริง</p>
+ ${fixLeft.length?`<div class="tbox" style="margin-bottom:10px;border-left:4px solid #C2560F"><b>${ATT_FIX.title}</b><ol style="margin:6px 0 8px;padding-left:20px;font-size:14px">${fixAll.map(s=>`<li>${esc(s.t)} ${fixDone(s)?"✅":""}</li>`).join("")}</ol><button class="pri" id="bAttFix">ดำเนินการทั้งหมด (${fixLeft.length} รายการ)</button></div>`:""}
+ <div class="tw"><table class="score"><tr><th>วันที่</th><th>กลุ่ม</th><th>สัปดาห์</th><th>บท</th><th>สถานะ</th><th>ผล</th><th></th></tr>${L.map(row).join("")}</table></div>`);
+ $("saB").onclick=()=>openAttHistory(sec);
+ const run=async(f,ok)=>{try{await f();toast(ok);openSessAdmin(sec)}catch(e){toast(e.message)}};
+ document.querySelectorAll("[data-smv]").forEach(b=>b.onclick=()=>run(()=>attAdmin("move",b.dataset.smv,{sec}),"ย้ายคาบแล้ว"));
+ document.querySelectorAll("[data-svd]").forEach(b=>b.onclick=()=>{if(confirm("ยกเลิกคาบนี้? ผลเช็คชื่อยังเก็บไว้ แต่ไม่นับคะแนน (คืนคาบได้ภายหลัง)"))run(()=>attAdmin("void",b.dataset.svd),"ยกเลิกคาบแล้ว")});
+ document.querySelectorAll("[data-srs]").forEach(b=>b.onclick=()=>run(()=>attAdmin("restore",b.dataset.srs),"คืนคาบแล้ว"));
+ document.querySelectorAll("[data-sch]").forEach(s=>s.onchange=()=>run(()=>attAdmin("ch",s.dataset.sch,{ch:+s.value}),"แก้บทของคาบแล้ว"));
+ const bf=$("bAttFix");if(bf)bf.onclick=async()=>{bf.disabled=true;const err=[];for(const s of fixLeft){try{await attAdmin(s.act,s.id,s.act==="move"?{sec}:{})}catch(e){err.push(`${s.t}: ${e.message}`)}}
+  toast(err.length?`มีรายการที่ทำไม่สำเร็จ ${err.length} รายการ`:"ปรับข้อมูลครบแล้ว");if(err.length)alert(err.join("\n"));openSessAdmin(sec)}}
+
+/* ---------- ประกาศถึงนิสิต ---------- */
+const NOTICE_DRAFT={t:"ข้อมูลการเข้าเรียนและการส่งงานย้อนหลัง",b:`ระบบปรับข้อมูลการเข้าเรียนให้ครบทุกสัปดาห์แล้ว ตรวจสถานะของตนเองได้ที่ "ประวัติการเข้าเรียน"
+• คาบวันที่ 16 ธ.ค. 69 ที่ระบบบันทึก "ขาด" ทุกคน เป็นคาบที่เปิดผิด อาจารย์ยกเลิกแล้ว ไม่นับคะแนน
+• สัปดาห์ที่ 1–2 (5 และ 12 พ.ย.) อาจารย์จะบันทึกจากใบเซ็นชื่อภายหลัง
+• งานที่ค้าง ทำย้อนหลังได้ที่ "กิจกรรมย้อนหลัง" ภายใน 30 วันหลังกำหนดส่ง โดยไม่ต้องเช็คชื่อ คะแนนสูงสุดลดตามจำนวนวันที่ล่าช้า (1–3 วัน 90% · 4–7 วัน 75% · 8–14 วัน 50% · 15–30 วัน 20%)
+หากสถานะการเข้าเรียนหรือคะแนนไม่ถูกต้อง แจ้งผู้ประสานรายวิชาทางกล่องข้อความภายใน 1 สัปดาห์`};
+async function openNoticeAdmin(back){let cur=null;try{cur=(await DB.ref("xt/notice").once("value")).val()}catch(e){}const d=cur||NOTICE_DRAFT;
+ openSheet(`<div class="sh"><h2>📣 ประกาศถึงนิสิต</h2><button id="ntB">กลับ</button></div>
+ <p class="muted" style="margin-top:0">แสดงเป็นแถบประกาศบนหน้าแรกของนิสิตทุกคน จนกว่าอาจารย์จะลบ · ${cur?`ประกาศอยู่ตั้งแต่ ${new Date(cur.at).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"})}`:"ยังไม่มีประกาศ · ด้านล่างคือร่างที่เตรียมไว้ ตรวจและแก้ก่อนกดประกาศ"}</p>
+ <input id="ntT" style="width:100%;font-weight:600" value="${esc(d.t||"")}"><textarea id="ntBd" rows="10" style="width:100%;margin-top:6px">${esc(d.b||"")}</textarea>
+ <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="pri" id="ntGo">${cur?"อัปเดตประกาศ":"ประกาศ"}</button>${cur?`<button class="ghost" id="ntDel">ลบประกาศ</button>`:""}</div>`);
+ $("ntB").onclick=()=>back?back():closeSheet();
+ $("ntGo").onclick=async()=>{const t=$("ntT").value.trim(),b=$("ntBd").value.trim();if(!t||!b){toast("กรอกหัวข้อและข้อความ");return}if(!confirm("ประกาศข้อความนี้ให้นิสิตทุกคนเห็นบนหน้าแรก?"))return;
+  try{await DB.ref("xt/notice").set({t,b,at:Date.now(),by:AUTH.u.uid});toast("ประกาศแล้ว");openNoticeAdmin(back)}catch(e){toast("ประกาศไม่ได้ ต้องเป็นบัญชีอาจารย์")}};
+ const dl=$("ntDel");if(dl)dl.onclick=async()=>{if(!confirm("ลบประกาศ?"))return;try{await DB.ref("xt/notice").remove();toast("ลบประกาศแล้ว");openNoticeAdmin(back)}catch(e){toast("ลบไม่ได้")}}}
+function noticeCardH(n){return`<div class="card col" id="stNotice" style="border-left:5px solid #C2560F"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h2 style="margin:0;font-size:17px">📣 ${esc(n.t)}</h2><button class="ghost" id="stNtX" aria-label="ซ่อนประกาศ" style="padding:2px 10px">ซ่อน</button></div>
+ <div style="white-space:pre-line;font-size:14.5px;line-height:1.65;margin-top:6px">${esc(n.b)}</div><small class="muted">${new Date(n.at).toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"2-digit"})}</small></div>`}
+(function(){
+ const _rs=renderStudent;renderStudent=function(app){const r=_rs.apply(this,arguments);
+  (async()=>{try{if(!AUTH.u||!AUTH.prof?.sid)return;const n=(await DB.ref("xt/notice").once("value")).val();if(!n||!n.t||$("stNotice"))return;
+   if(store.get("sq.ntHide")===String(n.at))return;const at=$("stClass")||app.querySelector(".card");if(!at)return;at.insertAdjacentHTML("beforebegin",noticeCardH(n));
+   $("stNtX").onclick=()=>{store.set("sq.ntHide",String(n.at));$("stNotice").remove()}}catch(e){}})();return r};
+ const _ah=openAttHistory;openAttHistory=async function(sec){const r=await _ah.apply(this,arguments);try{const b=$("bAttCsv");if(b&&AUTH.teacher&&!$("bSessAdm")){
+  b.insertAdjacentHTML("afterend",`<button id="bSessAdm">🛠️ จัดการคาบ</button><button id="bNotice">📣 ประกาศถึงนิสิต</button>`);const s=sec||Object.keys(v20Course().sections)[0];
+  $("bSessAdm").onclick=()=>openSessAdmin(s);$("bNotice").onclick=()=>openNoticeAdmin(()=>openAttHistory(s))}}catch(e){console.error(e)}return r};
+})();
+
 try{authInit()}catch(e){console.error(e)}
 try{const qp=new URLSearchParams(location.search);const dm=qp.get("demo");if(qp.get("teach"))startTeach();else if(dm)startDemo(dm);else render()}catch(e){render()}
 </script>
