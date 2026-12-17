@@ -954,12 +954,12 @@ function printAllKeys(){const ts=Object.values(TEAMS).filter(g=>g&&g.sc>=0);if(!
 const AUTH={u:null,prof:null,teacher:false,ta:false,ready:false,saved:{}};
 const inLine=/\bLine\//i.test(navigator.userAgent)||/FBAN|FBAV|Instagram/i.test(navigator.userAgent);
 function authInit(){if(!FBOK||!firebase.auth)return;try{firebase.auth().getRedirectResult().catch(()=>{})}catch(e){}
- firebase.auth().onAuthStateChanged(async u=>{AUTH.u=u;AUTH.prof=null;AUTH.teacher=false;AUTH.ta=false;
+ firebase.auth().onAuthStateChanged(async u=>{AUTH.u=u;AUTH.prof=null;AUTH.teacher=false;AUTH.ta=false;AUTH.asStu=false;AUTH.realT=false;
   if(u){ME.k=u.uid;if(!ME.n)ME.n=(u.displayName||"").split(" ")[0].slice(0,14);store.set("sq.me",ME);
    try{AUTH.teacher=!!(await DB.ref("roles/teachers/"+u.uid).once("value")).val()}catch(e){}
    try{if(!AUTH.teacher)AUTH.ta=!!(await DB.ref("roles/tas/"+u.uid).once("value")).val()}catch(e){}
    try{AUTH.prof=(await DB.ref("users/"+u.uid).once("value")).val()}catch(e){}}
-  AUTH.ready=true;later()})}
+  AUTH.realT=AUTH.teacher;try{if(AUTH.teacher&&AUTH.prof?.sid&&localStorage.getItem("sq.asStu")==="1"){AUTH.teacher=false;AUTH.ta=false;AUTH.asStu=true}}catch(e){}AUTH.ready=true;later()})}
 function signIn(){if(inLine){toast("เปิดจากแอป LINE/Facebook ไม่ได้ กด ⋯ แล้วเลือก “เปิดในเบราว์เซอร์” ก่อน");return}
  const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});
  firebase.auth().signInWithPopup(p).catch(e=>{if(/popup-blocked|operation-not-supported|popup-closed-by-user/.test(e.code||"")){if(!/closed-by-user/.test(e.code))firebase.auth().signInWithRedirect(p)}else toast("เข้าสู่ระบบไม่สำเร็จ ("+(e.code||e.message)+")")})}
@@ -3689,6 +3689,70 @@ function cpDraftH(g){const cp=g.cp,s=cp.st;if(s>4){const miss=[0,1,2,3,4].filter
  rpRender=function(X){const r=_rr.apply(this,arguments);try{if(X&&!X.self&&AUTH.teacher){const h=document.querySelector("#sheet .rph");
   if(h&&!$("rpAct")){h.insertAdjacentHTML("afterend",`<button class="pri" id="rpAct" style="margin:8px 0 4px;width:100%">🧾 ดูคะแนนเก็บรายบทและ LLO แบบที่นิสิตเห็น</button>`);
    $("rpAct").onclick=()=>openActScores(()=>rpRender(X),X)}}}catch(e){console.error(e)}return r};
+})();
+
+/* ===== v21: โหมดนิสิตทดลองของอาจารย์ + กิจกรรมย้อนหลังทุกบท =====
+   1) อาจารย์ผูกบัญชีตัวเองกับรหัสนิสิตทดลอง (ค่าเริ่มต้น 6999999999) แล้วสลับไปใช้งานแบบนิสิตได้ทุกอย่าง
+      สถานะสลับเก็บในเครื่อง (localStorage sq.asStu) · แถบด้านบนมีปุ่ม "กลับเป็นอาจารย์"
+      ด่านเดี่ยว (sqAct) ส่ง asStudent:true ให้เซิร์ฟเวอร์บันทึกผลแบบนิสิต (ต้อง deploy functions/index.js รุ่นนี้)
+   2) นิสิตเปิด "กิจกรรมย้อนหลังทุกบท" ดูสถานะ ผล คำตอบ และฝึกเกมทีมซ้ำแบบไม่คิดคะแนน */
+const STU_TEST_SID="6999999999";
+const stuBase=()=>{let b=location.pathname.replace(/student\/?.*$/,"").replace(/index\.html$/,"");return b.endsWith("/")?b:b+"/"};
+function stuModeOn(){try{localStorage.setItem("sq.asStu","1")}catch(e){}location.href=stuBase()+"student"}
+function stuModeOff(){try{localStorage.removeItem("sq.asStu")}catch(e){}location.href=stuBase()}
+async function openStuSetup(){const sid0=AUTH.prof?.sid;
+ if(sid0){openSheet(`<div class="sh"><h2>🧑‍🎓 โหมดนิสิตทดลอง</h2><button onclick="closeSheet()">ปิด</button></div>
+  <p>บัญชีนี้ผูกกับรหัส <b>${esc(sid0)}</b> แล้ว</p><p class="muted">ในโหมดนี้อาจารย์ใช้ระบบได้ทุกอย่างเหมือนนิสิต: ลงชื่อเข้าเรียน ทำกิจกรรม Exit ticket ใบงาน เกม ดูคะแนน และยื่นลา · ผลจะบันทึกจริงในรหัสนี้ และไม่นับรวมในสถิติ LLO ของห้อง</p>
+  <button class="pri big" id="bStuGo" style="width:100%">เข้าโหมดนิสิตทดลอง</button>`);$("bStuGo").onclick=stuModeOn;return}
+ openSheet(`<div class="sh"><h2>🧑‍🎓 ตั้งค่านิสิตทดลอง</h2><button onclick="closeSheet()">ปิด</button></div>
+ <p>ผูกบัญชีอาจารย์นี้กับรหัสนิสิตทดลอง 1 รหัส แล้วสลับไปใช้งานแบบนิสิตได้ทุกเมื่อ</p>
+ <label style="font-size:13px">รหัสนิสิตทดลอง (ไม่ซ้ำกับนิสิตจริง)</label><input class="w3in" id="stuSid" value="${STU_TEST_SID}" inputmode="numeric">
+ <label style="font-size:13px;display:block;margin-top:8px">ชื่อที่แสดง</label><input class="w3in" id="stuN" value="นิสิตทดลอง (อาจารย์)">
+ <p class="muted" style="font-size:12.5px">ผลงานของรหัสนี้บันทึกจริงเหมือนนิสิต แต่ไม่นับรวมในสถิติ LLO ของห้อง · ถ้ารหัสนี้ผูกกับบัญชีอื่นไว้แล้ว ให้ยกเลิกการผูกในหน้ารายชื่อก่อน</p>
+ <button class="pri big" id="bStuBind" style="width:100%">ผูกบัญชีและเข้าโหมดนิสิตทดลอง</button><div id="stuMsg" style="margin-top:8px;font-size:13px"></div>`);
+ $("bStuBind").onclick=async()=>{const sid=($("stuSid").value||"").replace(/\D/g,""),n=($("stuN").value||"").trim()||"นิสิตทดลอง (อาจารย์)",msg=t=>$("stuMsg").innerHTML=t;
+  if(sid.length<6){msg("รหัสต้องมีอย่างน้อย 6 หลัก");return}$("bStuBind").disabled=true;
+  try{msg("กำลังเตรียมรายชื่อ…");const r=(await DB.ref(`rosters/${sid}`).once("value")).val()||{};
+   if(r.uid&&r.uid!==AUTH.u.uid){msg("รหัสนี้ผูกกับบัญชีอื่นแล้ว · ยกเลิกการผูกในหน้ารายชื่อ หรือใช้รหัสอื่น");$("bStuBind").disabled=false;return}
+   const up={};if(!r.n)up.n=n;if(r.demo)up.demo=null;up.test=true;await DB.ref(`rosters/${sid}`).update(up);
+   let res=null;if(r.uid!==AUTH.u.uid){msg("กำลังออกรหัสผูก…");const c=await fnCall("generateClaimCodes",{sids:[sid]});const code=(c?.codes||[]).find(x=>x.sid===sid)?.code;if(!code)throw new Error("ออกรหัสผูกไม่ได้");
+    msg("กำลังผูกบัญชี…");res=await fnCall("claimStudentId",{sid,code})}
+   AUTH.prof={...(AUTH.prof||{}),...(res||{}),sid};msg("ผูกบัญชีแล้ว กำลังเข้าโหมดนิสิตทดลอง…");setTimeout(stuModeOn,600)}
+  catch(e){msg("ผูกไม่สำเร็จ: "+esc(e.message||String(e)));$("bStuBind").disabled=false}}}
+
+/* ---------- กิจกรรมย้อนหลังทุกบท ---------- */
+const HIST_PRACTICE={c1:()=>demoSq(0),c4:()=>startDemo("cpm"),c6:()=>demoSq(1)};
+async function openHistory(){openSheet(`<div class="sh"><h2>📚 กิจกรรมย้อนหลัง</h2><button id="hiB">กลับ</button></div><p><span class="wait"></span> กำลังโหลด…</p>`);$("hiB").onclick=()=>openMyRes();
+ let X=null;try{X=await rpLoad();XROOM=(await DB.ref("xt/room").once("value")).val()||{}}catch(e){toast("โหลดข้อมูลไม่ได้");return}
+ const m=X.mine||{},op=X.op||{},S=X.S||{ch:{}},rows=[];
+ const chs=Object.keys(CH_T).map(Number).filter(ch=>chActs(ch).some(g=>{const k=g.xt?+g.k:g.k;return op[k]!=null||op[g.k]!=null||actDone(g,m)})||S.ch?.[ch]).sort((a,b)=>b-a);
+ const chH=(ch,i)=>{const s=S.ch?.[ch],w=typeof chW==="function"?chW(ch):null;
+  const L=chActs(ch).map(g=>{const d=actDone(g,m),open=actIsOpen(g,op),idx=rows.push(g)-1,pr=HIST_PRACTICE[g.k];let st,btn="";
+   if(d){st=`<span class="act-done">✓ ${esc(d)}</span>`;btn=g.xt&&open?`<button disabled>ดูเฉลยได้หลังปิด</button>`:`<button data-hv="${idx}">${g.xt?"ดูคำตอบและเฉลย":g.type==="team"?(XROOM[g.k]?"เข้าห้องทีม":""):"ดูผล"}</button>`;if(btn.includes('data-hv')&&/>(<\/button>)/.test(btn))btn=""}
+   else if(open){st=`<span style="color:#9A4108">เปิดอยู่ · ยังไม่ได้ทำ</span>`;btn=`<button class="pri" data-hv="${idx}">เริ่ม</button>`}
+   else if(op[g.xt?+g.k:g.k]!=null||op[g.k]!=null){st=`<span class="muted">ไม่ได้ทำ · ปิดแล้ว</span>`}else st=`<span class="muted">ยังไม่เปิด</span>`;
+   if(pr&&!open)btn+=`<button class="ghost" data-hp="${g.k}">ฝึกอีกครั้ง (ไม่คิดคะแนน)</button>`;
+   return`<div class="cls-row"><div class="nm"><b>${g.ic} ${esc(g.t)}</b><small>${g.k==="w4"?"ใบงานรายบุคคล":(TYPE_N[g.type]||"")} · ${st}</small></div><div class="acts" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${btn}</div></div>`}).join("");
+  return`<details class="card" style="margin-bottom:10px" ${i===0?"open":""}><summary style="cursor:pointer"><b>บทที่ ${ch} · ${esc(CH_T[ch]||"")}</b> <span class="muted" style="font-size:13px">${s?`· ${s.s}/10${w!=null&&typeof chPct==="function"?` · ${q2(chPct(ch,s))}% จาก ${q2(w)}%`:""}`:"· ยังไม่มีคะแนน"}</span></summary><div style="margin-top:8px">${L}</div></details>`};
+ openSheet(`<div class="sh"><h2>📚 กิจกรรมย้อนหลัง</h2><button id="hiB">กลับ</button></div>
+ <p class="muted" style="margin-top:0">ทุกบทที่เรียนไปแล้ว · ดูผล คำตอบ และเฉลยย้อนหลัง · เกมทีมฝึกซ้ำได้แบบไม่คิดคะแนน</p>
+ ${chs.length?chs.map(chH).join(""):`<p class="muted">ยังไม่มีกิจกรรมที่ผ่านมา</p>`}
+ <button class="ghost" id="hiSc" style="width:100%">🧾 ดูที่มาของคะแนนรายบทและ LLO</button>`);
+ $("hiB").onclick=()=>openMyRes();$("hiSc").onclick=()=>openActScores(openHistory);
+ document.querySelectorAll("[data-hv]").forEach(b=>b.onclick=()=>actGo(rows[+b.dataset.hv],m,false));
+ document.querySelectorAll("[data-hp]").forEach(b=>b.onclick=()=>{closeSheet();HIST_PRACTICE[b.dataset.hp]()})}
+
+(function(){
+ try{document.head.insertAdjacentHTML("beforeend",`<style>body.asStu{padding-top:42px}.asStuBar{position:fixed;top:0;left:0;right:0;z-index:9000;background:#C2560F;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;font-size:13.5px;font-family:inherit}.asStuBar button{background:#fff;color:#9A4108;border:0;border-radius:999px;padding:4px 12px;font:inherit;font-weight:600;cursor:pointer}</style>`)}catch(e){}
+ const _fc=fnCall;fnCall=function(n,d){if(AUTH.asStu&&n==="sqAct")d={...(d||{}),asStudent:true};return _fc.call(this,n,d)};
+ const bar=()=>{if(!AUTH.asStu||document.querySelector(".asStuBar"))return;document.body.classList.add("asStu");document.body.insertAdjacentHTML("afterbegin",`<div class="asStuBar"><span>🧑‍🎓 โหมดนิสิตทดลอง · ${esc(AUTH.prof?.sid||"")}</span><button id="asStuOff">กลับเป็นอาจารย์</button></div>`);$("asStuOff").onclick=stuModeOff};
+ setInterval(bar,700);
+ const _r=render;render=function(){const r=_r.apply(this,arguments);try{
+  if(AUTH.asStu)bar();
+  else if(AUTH.realT&&AUTH.teacher){const nav=document.querySelector(".v21-nav");if(nav&&!$("nStu")){const out=$("tOut");const b=document.createElement("button");b.className="nb";b.id="nStu";b.innerHTML="🧑‍🎓 นิสิตทดลอง";b.onclick=openStuSetup;out?nav.insertBefore(b,out):nav.appendChild(b)}}
+ }catch(e){console.error(e)}return r};
+ const _mr=openMyRes;openMyRes=async function(){const r=await _mr.apply(this,arguments);try{const a=$("mrAct");if(a&&!$("mrHist")){a.insertAdjacentHTML("beforebegin",`<button class="st-res" id="mrHist"><span>📚</span><div><b>กิจกรรมย้อนหลังทุกบท</b><small>ดูผล คำตอบ และเฉลยของบทที่ผ่านมา · ฝึกเกมซ้ำ</small></div></button>`);$("mrHist").onclick=openHistory}}catch(e){console.error(e)}return r};
+ const _sa=stActs;stActs=async function(){const r=await _sa.apply(this,arguments);try{const el=$("stActs");if(el&&!$("stHist")){el.insertAdjacentHTML("beforeend",`<button class="ghost" id="stHist" style="width:100%;margin-top:8px">📚 ดูกิจกรรมย้อนหลังทุกบท</button>`);$("stHist").onclick=openHistory}}catch(e){console.error(e)}return r};
 })();
 
 try{authInit()}catch(e){console.error(e)}
