@@ -662,10 +662,12 @@ function cpCalc(acts,dur){const ES={},EF={},LS={},LF={},TF={};
  for(const id of [...CP_IDS].reverse()){const succ=CP_IDS.filter(s=>acts[s].pre.includes(id));LF[id]=succ.length?Math.min(...succ.map(s=>LS[s])):D;LS[id]=LF[id]-dur(acts[id]);TF[id]=LS[id]-ES[id]}
  const crit={};for(const id of CP_IDS)if(Math.abs(TF[id])<1e-9)crit[id]=1;return{ES,EF,LS,LF,TF,D,crit}}
 const te=a=>(a.o+4*a.m+a.p)/6;
+function cpTePath(acts,c){const ids=Object.keys(acts).filter(id=>c.crit[id]);const memo={};const best=id=>{if(memo[id]!=null)return memo[id];const nx=ids.filter(s=>(acts[s].pre||[]).includes(id)&&Math.abs(c.ES[s]-c.EF[id])<1e-9);return memo[id]=te(acts[id])+(nx.length?Math.max(...nx.map(best)):0)};const st=ids.filter(id=>c.ES[id]===0);return st.length?Math.max(...st.map(best)):0}
+
 function cpQ(g){const acts=cpNet(g),c=cpCalc(acts,a=>a.m);
  const nonc=CP_IDS.filter(id=>!c.crit[id]).sort((x,y)=>c.TF[y]-c.TF[x]||x.localeCompare(y));const fl=nonc[0]||"H";
  const cpl=CP_IDS.filter(id=>c.crit[id]);const p1=cpl.find(id=>acts[id].o!==acts[id].m)||cpl[0];const p2=cpl.filter(id=>id!==p1).sort((x,y)=>acts[y].m-acts[x].m)[0]||cpl[1];
- const teD=Math.round(cpl.reduce((s,id)=>s+te(acts[id]),0)*10)/10;
+ const teD=Math.round(cpTePath(acts,c)*10)/10;
  const gq=CP_IDS.filter(id=>c.ES[id]>0).sort((x,y)=>c.ES[y]-c.ES[x]||x.localeCompare(y))[1]||"G";
  return{acts,c,fl,p1,p2,teD,gq,cpl}}
 const CP_QS={dur:"ระยะเวลาโครงการ",cp:"เส้นทางวิกฤต",fl:"เวลาสำรอง",te1:"Te กิจกรรมที่ 1",te2:"Te กิจกรรมที่ 2",ted:"ระยะเวลาคาดหมาย (PERT)",gs:"อ่าน Gantt"};
@@ -692,27 +694,29 @@ function cpScores(g){const cp=g.cp||{},a=cp.a||{};const pt=q=>a[q]?.ok?(a[q].t<=
 function reduceCp(g,a,x,who){const nm=who?.n||"?";if(a!=="cpStart"&&!g.cp)return g;if(!g.cp)g.cp={};const cp=g.cp;cp.a=cp.a||{};if(a!=="cpStart"&&cp.st==null)return g;
  switch(a){
  case"cpStart":{if(!(g.sc>=0))break;if(!g.cp||g.cp.st==null)g.cp={st:0,a:{}};L(g,`${nm} เริ่ม Critical Path Rush`);break}
- case"cpWbs":{if(cp.st!==0||cp.wbsOk!=null)break;const acts=cpNet(g);let ok=0;const w={};for(const id of CP_IDS){const v=+(x?.[id]);w[id]=isNaN(v)?-1:v;if(w[id]===acts[id].grp)ok++}cp.wbs=w;cp.wbsOk=ok;L(g,`${nm} ส่ง WBS · ถูก ${ok}/10`);break}
- case"cpAns":{const q=x?.q;if(!CP_QS[q])break;const cur=cp.a[q]||{t:0};if(cur.ok||cur.t>=2)break;const need={dur:1,cp:1,fl:1,te1:2,te2:2,ted:2,gs:3}[q];if(cp.st!==need)break;
+ case"cpWbs":{if(cp.wbsOk!=null)break;const acts=cpNet(g);let ok=0;const w={};for(const id of CP_IDS){const v=+(x?.[id]);w[id]=isNaN(v)?-1:v;if(w[id]===acts[id].grp)ok++}cp.wbs=w;cp.wbsOk=ok;L(g,`${nm} ส่ง WBS · ถูก ${ok}/10`);break}
+ case"cpAns":{const q=x?.q;if(!CP_QS[q])break;const cur=cp.a[q]||{t:0};if(cur.ok||cur.t>=2)break;
   cur.t++;cur.by=who?.k||"";cur.v=String(x.v);cur.ok=cpCheck(g,q,x.v);cp.a[q]=cur;L(g,`${nm} ตอบ${CP_QS[q]}: ${cur.ok?"ถูก":"ยังไม่ถูก"}${!cur.ok&&cur.t<2?" (ลองได้อีก 1 ครั้ง)":""}`);break}
- case"cpCrash":{if(cp.st!==2||cp.sim)break;cp.cr=cp.cr||{};const id=String(x);if(!CP_IDS.includes(id))break;const used=Object.values(cp.cr).reduce((s,v)=>s+v,0);
+ case"cpCrash":{if(cp.sim)break;cp.cr=cp.cr||{};const id=String(x);if(!CP_IDS.includes(id))break;const used=Object.values(cp.cr).reduce((s,v)=>s+v,0);
   if(cp.cr[id]){delete cp.cr[id];break}if(used>=3)break;cp.cr[id]=1;break}
- case"cpSim":{if(cp.st!==2||cp.sim||!["te1","te2","ted"].every(q=>cp.a[q]?.ok||cp.a[q]?.t>=2))break;const Q=cpQ(g);const d={};
+ case"cpSim":{if(cp.sim)break;const Q=cpQ(g);const d={};
   for(const id of CP_IDS){const A=Q.acts[id];const u=(Math.random()+Math.random())/2;d[id]=Math.max(1,Math.round(A.o+u*(A.p-A.o))-(cp.cr?.[id]?1:0))}
   const evA=CP_IDS[Math.floor(Math.random()*10)];d[evA]+=2;const c=cpCalc(Q.acts,A=>d[A.id]);const dl=Math.ceil(Q.teD)+1;
   cp.sim={d,ev:evA,dur:c.D,dl,ok:c.D<=dl?1:0,crit:c.crit};L(g,`ทอยเวลาจริง · โครงการใช้ ${c.D} วัน (เส้นตาย ${dl} วัน) ${c.D<=dl?"ทันกำหนด":"ล่าช้า"}`);break}
- case"cpVote":{if(cp.st!==4||!who?.k||who.k==="teacher")break;const i=cp.pi||0;const k="s"+i;cp.pk=cp.pk||{};const p=cp.pk[k]=cp.pk[k]||{r:1,v:{}};if(p.rev||p.fin)break;if(!FIB.includes(+x))break;p.v=p.v||{};p.v[who.k]=+x;break}
- case"cpReveal":{if(cp.st!==4)break;const k="s"+(cp.pi||0);const p=cp.pk?.[k];if(!p||p.rev||!Object.keys(p.v||{}).length)break;p.rev=1;const vs=Object.values(p.v).map(Number).sort((a,b)=>a-b);
+ case"cpVote":{if(!who?.k||who.k==="teacher")break;const i=cp.pi||0;const k="s"+i;cp.pk=cp.pk||{};const p=cp.pk[k]=cp.pk[k]||{r:1,v:{}};if(p.rev||p.fin)break;if(!FIB.includes(+x))break;p.v=p.v||{};p.v[who.k]=+x;break}
+ case"cpReveal":{const k="s"+(cp.pi||0);const p=cp.pk?.[k];if(!p||p.rev||!Object.keys(p.v||{}).length)break;p.rev=1;const vs=Object.values(p.v).map(Number).sort((a,b)=>a-b);
   const span=fibIdx(vs[vs.length-1])-fibIdx(vs[0]);p.cons=span<=1?1:0;if(p.cons||p.r>=2){p.fin=FIB[fibIdx(vs[Math.floor((vs.length-1)/2)])];}
   L(g,`เปิดไพ่: ${vs.join(", ")}${p.cons?" · เห็นตรงกัน":p.fin?" · ใช้ค่ากลาง "+p.fin:" · ต่างกันมาก คุยแล้วโหวตใหม่"}`);break}
  case"cpRevote":{const k="s"+(cp.pi||0);const p=cp.pk?.[k];if(!p||!p.rev||p.fin)break;p.r=2;p.rev=0;p.v={};break}
  case"cpPkNext":{const k="s"+(cp.pi||0);if(!cp.pk?.[k]?.fin)break;cp.pi=(cp.pi||0)+1;if(cp.pi>=4){cp.st=5;L(g,"จบ Critical Path Rush · บันทึกลงแฟ้มสะสมงานแล้ว")}break}
- case"cpNext":{const done={0:cp.wbsOk!=null,1:["dur","cp","fl"].every(q=>cp.a[q]?.ok||cp.a[q]?.t>=2),2:!!cp.sim,3:cp.a.gs?.ok||cp.a.gs?.t>=2}[cp.st];if(!done)break;cp.st++;if(cp.st===4)cp.pi=0;break}
+ case"cpNext":{if(cp.st>=5)break;const done={0:cp.wbsOk!=null,1:["dur","cp","fl"].every(q=>cp.a[q]?.ok||cp.a[q]?.t>=2),2:!!cp.sim,3:cp.a.gs?.ok||cp.a.gs?.t>=2,4:(cp.pi||0)>=4}[cp.st];if(!done)L(g,`${nm} ข้ามด่าน ${CPSTG[cp.st]}`);cp.st++;if(cp.st===4&&cp.pi==null)cp.pi=0;break}
+ case"cpGo":{const t=+x;if(!(t>=0&&t<=5)||t===cp.st)break;cp.st=t;if(t===4&&cp.pi==null)cp.pi=0;L(g,`${nm} ไปด่าน ${CPSTG[t]}`);break}
+ case"cpDraft":{const s=+x?.s;if(!(s>=0&&s<=4))break;cp.dr=cp.dr||{};const d=JSON.parse(JSON.stringify(x.d||{}));d.at=Date.now();d.by=nm;cp.dr[s]=d;L(g,`${nm} บันทึกร่างด่าน ${CPSTG[s]}`);break}
  }
  return g}
 
 /* ---------- client drafts (kept across re-renders) ---------- */
-const CPD={wbs:{},cp:"",v:{}};
+const CPD={wbs:{},cp:"",v:{},n:{},dirty:{},seen:{},_t:null};
 
 /* ---------- SVG: network & Gantt ---------- */
 function netSvg(g,show){const Q=cpQ(g),A=Q.acts,c=Q.c;const ed=[];
@@ -760,15 +764,15 @@ function renderCpm(app){const g=G;if(g.sc<0||g.sc==null)return cpPickProject(app
   ${ansBox(g,"te1",`1) Te ของกิจกรรม ${Q.p1} (ทศนิยม 1 ตำแหน่ง)`,"เช่น 4.3","number","0.1")}
   ${ansBox(g,"te2",`2) Te ของกิจกรรม ${Q.p2}`,"เช่น 6.2","number","0.1")}
   ${ansBox(g,"ted","3) ระยะเวลาคาดหมายของโครงการ = ผลรวม Te บนเส้นทางวิกฤต","เช่น 21.5","number","0.1")}
-  ${qd?`<div class="note">เฉลย: Te(${Q.p1}) = ${te(A[Q.p1]).toFixed(2)} · Te(${Q.p2}) = ${te(A[Q.p2]).toFixed(2)} · ระยะเวลาคาดหมาย = ${Q.teD}</div>
+  ${qd?`<div class="note">เฉลย: Te(${Q.p1}) = ${te(A[Q.p1]).toFixed(2)} · Te(${Q.p2}) = ${te(A[Q.p2]).toFixed(2)} · ระยะเวลาคาดหมาย = ${Q.teD}</div>`:""}
    <div class="dodbox"><h3>เร่งงาน (Crashing) · เหรียญ ${3-used}/3</h3><p class="muted" style="margin:0;font-size:13px">วางเหรียญที่กิจกรรมใดก็ได้ แต่ละเหรียญลดเวลาจริง 1 วัน เส้นตาย = ${Math.ceil(Q.teD)+1} วัน · ระวัง เหตุการณ์ไม่คาดคิดจะทำให้งาน 1 ชิ้นช้าเพิ่ม 2 วัน</p>
    <div class="chips">${CP_IDS.map(id=>`<button data-crash="${id}" aria-pressed="${!!cp.cr?.[id]}"${cp.sim?" disabled":""}${busy()}>${id}</button>`).join("")}</div>
    ${cp.sim?cpSimH(g):`<button class="pri big" data-a="cpSim"${busy()}>🎲 ทอยเวลาจริงของทุกกิจกรรม</button>`}</div>
-   ${cp.sim?`<button class="pri big" data-a="cpNext"${busy()}>ไปขั้นที่ 4 · Gantt</button>`:""}`:""}`}
+   ${cp.sim?`<button class="pri big" data-a="cpNext"${busy()}>ไปขั้นที่ 4 · Gantt</button>`:""}`}
  if(cp.st===3){h=`<h2>ขั้นที่ 4 · แผนภูมิแกนต์ (Gantt)</h2><p class="muted">ระบบวาดจากผล CPM ของทีม · แท่งสีส้มคืองานบนเส้นทางวิกฤต แท่งจางคือเวลาสำรอง</p>${ganttSvg(g)}
   ${ansBox(g,"gs",`กิจกรรม ${Q.gq} เริ่มได้เร็วที่สุดในวันที่เท่าไร`,"เช่น 9")}
   ${cp.a.gs&&(cp.a.gs.ok||cp.a.gs.t>=2)?`<div class="note">เฉลย: วันที่ ${Q.c.ES[Q.gq]+1} (ES = ${Q.c.ES[Q.gq]} หมายถึงเริ่มหลังวันที่ ${Q.c.ES[Q.gq]} จบ)</div><button class="pri big" data-a="cpNext"${busy()}>ไปขั้นที่ 5 · Planning Poker</button>`:""}`}
- if(cp.st===4){const st=pkStories(g),i=cp.pi||0,s=st[i],p=cp.pk?.["s"+i]||{r:1,v:{}};const vs=p.v||{};const mine=vs[ME.k];const nv=Object.keys(vs).length;const np=Math.max(1,g.pl.length);
+ if(cp.st===4&&(cp.pi||0)>=4){h=cpPkDoneH(g)}else if(cp.st===4){const st=pkStories(g),i=cp.pi||0,s=st[i],p=cp.pk?.["s"+i]||{r:1,v:{}};const vs=p.v||{};const mine=vs[ME.k];const nv=Object.keys(vs).length;const np=Math.max(1,g.pl.length);
   h=`<h2>ขั้นที่ 5 · Planning Poker (${i+1}/4)</h2><p class="muted">ทุกคนเลือกไพ่ขนาดงานของตัวเองโดยไม่ดูของเพื่อน แล้วเปิดพร้อมกัน ถ้าต่างกันมากให้คนที่ให้ค่าสูงสุดและต่ำสุดอธิบายเหตุผล แล้วโหวตใหม่</p>
   <div class="story"><div class="muted" style="font-size:12px">User Story</div><b>ในฐานะผู้ใช้ ฉันต้องการ${esc(s.n)}</b></div>
   ${p.rev?`<div class="cards">${Object.entries(vs).map(([k,v])=>`<div class="pcard"><b>${v}</b><small>${esc((g.pl.find(q=>q.k===k)||{n:"?"}).n)}</small></div>`).join("")}</div>
@@ -892,10 +896,10 @@ function teachBody(){const s=TSTEPS[TS.i],j=TS.j,A=SB.acts,c=SBC;
  case"cp":return`${netA(A,c,SB.pos,{es:new Set(FWD),ls:new Set(FWD),cp:true})}${tActTable(Object.assign([["ES",a=>c.ES[a.id]],["LS",a=>c.LS[a.id]],["เวลาสำรอง",a=>c.TF[a.id]]],{cp:true}))}
   <p class="note">เส้นทางวิกฤต = งานที่เวลาสำรอง = 0 → <b>${CP_IDS.filter(id=>c.crit[id]).join(" → ")}</b> (${c.D} ${uw}) · สายฮาร์ดแวร์ C, D, F มีเวลาสำรอง 4 ${uw}</p>
   ${j>=1?askH("ถ้าบีคอนที่ซื้อมาไม่รองรับ LINE ต้องสั่งใหม่ งาน D ช้าเพิ่ม 5 สัปดาห์ โครงการจะเป็นอย่างไร",(()=>{const c2=cpCalc(A,a=>a.m+(a.id==="D"?5:0));return`D จะเสร็จสัปดาห์ ${c2.EF.D} · F เสร็จ ${c2.EF.F} · H ต้องรอ F → โครงการใช้ <b>${c2.D} ${uw}</b> (ช้า ${c2.D-c.D}) เส้นทางวิกฤตย้ายเป็น <b>${CP_IDS.filter(id=>c2.crit[id]).join(" → ")}</b> · ใช้เวลาสำรองหมดแล้วยังเกินอีก 1 สัปดาห์`})()):""}`;
- case"pert":{const cpl=CP_IDS.filter(id=>c.crit[id]);const ted=r2(cpl.reduce((s,id)=>s+te(A[id]),0));
+ case"pert":{const cpl=CP_IDS.filter(id=>c.crit[id]);const ted=r2(cpTePath(A,c));
   return`<div class="formula">Te = (o + 4m + p) ÷ 6 &nbsp;·&nbsp; σ = (p − o) ÷ 6</div>${tActTable([["o",a=>a.o],["m",a=>a.m],["p",a=>a.p],["Te",a=>j>0?te(a).toFixed(2):"?"],["σ",a=>j>0?((a.p-a.o)/6).toFixed(2):"?"]])}
   ${j===0?askH("Te ของงาน D = เท่าไร และทำไมค่า p ของ D สูงมาก",`(1 + 4×2 + 8) ÷ 6 = <b>${te(A.D).toFixed(2)}</b> · ${esc(A.D.why)}`):`<p class="note">ระยะเวลาคาดหมายบนเส้นทางวิกฤต = ${cpl.map(id=>te(A[id]).toFixed(2)).join(" + ")} = <b>${ted} ${uw}</b> (CPM ได้ ${c.D}) · งานที่ความไม่แน่นอนสูงสุดคือ D (σ = ${((A.D.p-A.D.o)/6).toFixed(2)}) แม้จะไม่อยู่บนเส้นทางวิกฤต</p>`}`}
- case"sim":{const s=TS.sim;const dl=Math.ceil(r2(CP_IDS.filter(id=>c.crit[id]).reduce((t,id)=>t+te(A[id]),0)))+1;const used=Object.keys(TS.cr).length;
+ case"sim":{const s=TS.sim;const dl=Math.ceil(r2(cpTePath(A,c)))+1;const used=Object.keys(TS.cr).length;
   return`<p>เส้นตายของโครงการ = <b>${dl} ${uw}</b> · วางเหรียญเร่งงาน 2 เหรียญ (ลดงานละ 1 ${uw}) แล้วทอยเวลาจริงของทุกงานแบบสุ่มระหว่าง o ถึง p</p>
   <div class="chips">${CP_IDS.map(id=>`<button data-tcr="${id}" aria-pressed="${!!TS.cr[id]}">${id}${c.crit[id]?" ★":""}</button>`).join("")}</div><p class="muted" style="font-size:13px">★ = อยู่บนเส้นทางวิกฤต · ใช้เหรียญแล้ว ${used}/2</p>
   <div class="row"><button class="pri" id="tSim">🎲 ทอยเวลาจริง</button>${s?`<button id="tSim5">ทอย 100 ครั้ง</button>`:""}</div>
@@ -906,7 +910,7 @@ function teachBody(){const s=TSTEPS[TS.i],j=TS.j,A=SB.acts,c=SBC;
  case"poker":return`<p>Planning Poker ใช้ประเมิน “ขนาดงาน” ของ User Story แบบสัมพัทธ์ ทุกคนเลือกไพ่ 1, 2, 3, 5, 8, 13 พร้อมกัน แล้วให้คนที่ได้ค่าสูงสุดและต่ำสุดอธิบายเหตุผล</p>
   <div class="tw"><table class="score tt"><tr><th>User Story ของ SCIBeacon</th><th>ค่าอ้างอิง</th></tr>${SB.stories.map(([n,v],i)=>`<tr><td>ในฐานะผู้ใช้ ฉันต้องการ${esc(n)}</td><td class="r">${j>0||i===0?v:"?"}</td></tr>`).join("")}</table></div>
   ${j===0?askH("ชูนิ้วพร้อมกัน: “รับเนื้อหาของห้องเมื่อเดินเข้าใกล้บีคอน” ใหญ่กี่แต้ม (เทียบกับสแกน QR = 2)","ค่าอ้างอิง = <b>8</b> เพราะต้องมีบีคอนจริง ข้อมูลห้อง ตารางการใช้ห้อง และทดสอบรัศมีสัญญาณ ความไม่แน่นอนสูง"):`<p class="note">ขนาดงาน (story point) ไม่ใช่จำนวนวัน แต่ใช้วางแผนสปรินต์และคำนวณ velocity ในบทที่ 6</p>`}`;
- case"end":return`<div class="g3"><div class="tbox"><b>CPM</b><br>ระยะเวลา ${c.D} ${uw} · เส้นทางวิกฤต ${CP_IDS.filter(id=>c.crit[id]).join("→")}</div><div class="tbox"><b>PERT</b><br>คาดหมาย ${r2(CP_IDS.filter(id=>c.crit[id]).reduce((s,id)=>s+te(A[id]),0))} ${uw} · งานเสี่ยงสุดคือ D</div><div class="tbox"><b>บทเรียน</b><br>เร่งงานบนเส้นทางวิกฤตเท่านั้นจึงช่วยให้เสร็จเร็วขึ้น</div></div>
+ case"end":return`<div class="g3"><div class="tbox"><b>CPM</b><br>ระยะเวลา ${c.D} ${uw} · เส้นทางวิกฤต ${CP_IDS.filter(id=>c.crit[id]).join("→")}</div><div class="tbox"><b>PERT</b><br>คาดหมาย ${r2(cpTePath(A,c))} ${uw} · งานเสี่ยงสุดคือ D</div><div class="tbox"><b>บทเรียน</b><br>เร่งงานบนเส้นทางวิกฤตเท่านั้นจึงช่วยให้เสร็จเร็วขึ้น</div></div>
   <p>ต่อไป: แต่ละทีมเปิดเกม <b>Critical Path Rush</b> ทำโจทย์ของทีม ตัวเลขของแต่ละทีมไม่เหมือนกัน คิดบนใบงานก่อน แล้วจึงตอบในแอป</p>
   <div class="row"><button class="pri" id="tWsSB">🖨 ใบงานตัวอย่าง SCIBeacon (มีเฉลย)</button>${MODE==="teacher"||CLS||MYCLS?`<button id="tWsKeys">🖨 เฉลยใบงานทุกทีม</button>`:""}</div>`;
  }}
@@ -922,7 +926,7 @@ function renderTeach(app){document.body.classList.add("tm");const s=TSTEPS[TS.i]
  app.querySelectorAll("[data-tcr]").forEach(b=>b.onclick=()=>{const id=b.dataset.tcr;if(TS.cr[id])delete TS.cr[id];else if(Object.keys(TS.cr).length<2)TS.cr[id]=1;TS.sim=null;render()});
  const roll=()=>{const d={};for(const id of CP_IDS){const a=SB.acts[id];const u=(Math.random()+Math.random())/2;d[id]=Math.max(1,Math.round(a.o+u*(a.p-a.o))-(TS.cr[id]?1:0))}return{d,c:cpCalc(SB.acts,a=>d[a.id])}};
  $("tSim")&&($("tSim").onclick=()=>{TS.sim=roll();render()});
- $("tSim5")&&($("tSim5").onclick=()=>{const dl=Math.ceil(r2(CP_IDS.filter(id=>SBC.crit[id]).reduce((t,id)=>t+te(SB.acts[id]),0)))+1;let ok=0,sum=0;for(let k=0;k<100;k++){const r=roll();sum+=r.c.D;if(r.c.D<=dl)ok++}TS.sim={many:1,ok,avg:r2(sum/100)};render()});
+ $("tSim5")&&($("tSim5").onclick=()=>{const dl=Math.ceil(r2(cpTePath(SB.acts,SBC)))+1;let ok=0,sum=0;for(let k=0;k<100;k++){const r=roll();sum+=r.c.D;if(r.c.D<=dl)ok++}TS.sim={many:1,ok,avg:r2(sum/100)};render()});
  $("tWsSB")&&($("tWsSB").onclick=()=>printWs([{team:"ตัวอย่างในห้อง",proj:SB.t+" · "+SB.full,mem:"",acts:SB.acts,unit:uw,pos:SB.pos,grp:SB.grp}],true));
  $("tWsKeys")&&($("tWsKeys").onclick=printAllKeys)}
 document.addEventListener("keydown",e=>{if(view!=="teach"||sheetOpen)return;if(e.key==="ArrowRight"||e.key===" "||e.key==="PageDown"){e.preventDefault();teachGo(1)}if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();teachGo(-1)}});
@@ -931,7 +935,7 @@ function startTeach(){MODE=MODE||"teachonly";view="teach";TS={i:0,j:0,reveal:fal
 /* ---------- worksheets ---------- */
 function wsData(g){return{team:g.team,proj:scName(g),mem:g.pl.map(p=>p.n).join(", "),acts:cpNet(g),unit:"วัน",pos:CP_POS,grp:CP_GRP}}
 function wsPage(w,key){const A=w.acts,c=cpCalc(A,a=>a.m);const cpl=CP_IDS.filter(id=>c.crit[id]);const k=v=>key?`<span class="key">${v}</span>`:"";
- const ted=r2(cpl.reduce((s,id)=>s+te(A[id]),0));const D=c.D,cols=Math.max(D+4,26);
+ const ted=r2(cpTePath(A,c));const D=c.D,cols=Math.max(D+4,26);
  return`<section class="ws"><div class="pfhead">${logoH(40)}<div style="flex:1"><b style="font-size:16pt">ใบงานบทที่ 4 · Critical Path Rush${key?" (เฉลย)":""}</b><div>ทีม: <b>${esc(w.team)}</b> · โจทย์: ${esc(w.proj)}</div><div>สมาชิก: ${w.mem?esc(w.mem):"............................................................"}</div></div><div style="text-align:right;font-size:10pt">วันที่ ............/............/............<br>0214343 การจัดการโครงการดิจิทัล</div></div>
  <h3>ตอนที่ 1 · CPM (หน่วย: ${w.unit})</h3><p class="wsn">เติม ES, EF ด้วย forward pass และ LS, LF ด้วย backward pass แล้วหาเวลาสำรอง = LS − ES · กลุ่มงาน WBS ให้เลือกจาก: ${w.grp.join(" / ")}</p>
  <table class="wst"><tr><th>กิจกรรม</th><th>กลุ่มงาน (WBS)</th><th>ก่อนหน้า</th><th>m</th><th>ES</th><th>EF</th><th>LS</th><th>LF</th><th>สำรอง</th></tr>${CP_IDS.map(id=>`<tr><td><b>${id}</b> ${esc(A[id].n)}</td><td>${k(w.grp[A[id].grp])}</td><td class="c">${A[id].pre.join(", ")||"–"}</td><td class="c">${A[id].m}</td><td class="c">${k(c.ES[id])}</td><td class="c">${k(c.EF[id])}</td><td class="c">${k(c.LS[id])}</td><td class="c">${k(c.LF[id])}</td><td class="c">${k(c.TF[id])}</td></tr>`).join("")}</table>
@@ -3621,6 +3625,59 @@ async function w4Class(){openSheet(`<div class="sh"><h2>📝 ตรวจใบ�
  const _ai=acItems;acItems=function(X,ch){const L=_ai.apply(this,arguments);if(ch!==4)return L;const m=X.mine||{},mk=X.mk||{},op=X.op||{},s=X.S?.ch?.[4]||{},w=m.w4,g=mk.w4r,i=L.findIndex(a=>a.k==="ws");if(i<0)return L;
   L[i]={...L[i],t:"ใบงานบทที่ 4 · WBS + Gantt (รายบุคคล)",st:s.ws?["ได้คะแนนแล้ว","ok"]:w?.sub?["รออาจารย์ตรวจ","wait"]:op.w4===true?["ยังไม่ได้ส่ง","low"]:L[i].st,
    d:g?`${W4RUB.map(([k,n,mx])=>`${n} ${g[k]??"-"}/${mx}`).join(" · ")} → ${g.tot}/3${g.cm?`<div class="why" style="margin-top:4px">💬 ${esc(g.cm)}</div>`:""}`:w?.sub?`ส่งเมื่อ ${new Date(w.sub).toLocaleString("th-TH")} · รออาจารย์ตรวจ`:w?.sv?`บันทึกร่างแล้ว ${Object.keys(w.sv).length}/4 ส่วน · ยังไม่ส่ง`:"งานรายบุคคล 4 ส่วน · บันทึกร่างได้ทีละส่วน"};return L};
+})();
+
+/* ===== v21: Critical Path Rush · เล่นข้ามด่านได้ + บันทึกร่างทุกด่าน (หน้าจอนิสิตและอาจารย์) =====
+   ร่างของทีมเก็บในสถานะทีม g.cp.dr[ด่าน] = {n:บันทึกของทีม, wbs, cp, v, at, by} ทุกคนในทีมและอาจารย์เห็นร่างเดียวกัน
+   ระหว่างพิมพ์ ระบบสำรองไว้ในเครื่อง (localStorage) ด้วย · โหมดสอนของอาจารย์จำขั้นที่ค้างไว้ */
+const CPSTG=["WBS","เครือข่าย & CPM","PERT & เวลาจริง","Gantt","Planning Poker","สรุป"];
+const CPQ_ST={dur:1,cp:1,fl:1,te1:2,te2:2,ted:2,gs:3};
+function cpStgDone(cp,i){cp=cp||{};const a=cp.a||{},ans=q=>a[q]?.ok||a[q]?.t>=2;
+ return[cp.wbsOk!=null,["dur","cp","fl"].every(ans),!!cp.sim&&["te1","te2","ted"].every(ans),ans("gs"),(cp.pi||0)>=4,false][i]}
+function cpStageBar(st){const cp=G?.cp||{},dr=cp.dr||{};
+ return`<div class="stages">${CPSTG.map((t,i)=>{const d=cpStgDone(cp,i);return`<button type="button" data-cpgo="${i}" style="font:inherit;cursor:pointer;border:0;background:none;padding:0"${pending?" disabled":""}><span class="${i===st?"on":d?"done":""}">${d?"✓ ":dr[i]?"📝 ":""}${t}</span></button>`}).join("")}</div>
+ <div class="muted" style="font-size:12px;margin-top:4px">แตะชื่อด่านเพื่อไปด่านนั้นได้ทันที ไม่ต้องทำตามลำดับ · ✓ ทำเสร็จ · 📝 มีร่าง</div>`}
+function cpPkDoneH(g){const st=pkStories(g);return`<h2>ขั้นที่ 5 · Planning Poker</h2><p class="res good">ประเมินครบ 4 เรื่องแล้ว</p>
+ <div class="tw"><table class="score"><tr><th>User Story</th><th>ขนาดงาน</th><th>ค่าอ้างอิง</th></tr>${st.map((s,i)=>{const p=g.cp.pk?.["s"+i]||{};return`<tr><td>${esc(s.n)}</td><td class="r">${p.fin??"–"}</td><td class="r">${s.ref}</td></tr>`}).join("")}</table></div>`}
+const cpBkKey=()=>`sq.cpd.${(typeof CLASS!=="undefined"&&CLASS)||"local"}.${G?.tid||"x"}`;
+function cpBackup(){try{localStorage.setItem(cpBkKey(),JSON.stringify({at:Date.now(),wbs:CPD.wbs,cp:CPD.cp,v:CPD.v,n:CPD.n,dirty:CPD.dirty}))}catch(e){}}
+function cpApplyDr(s,d){if(!d)return;if(s===0&&d.wbs)CPD.wbs={...d.wbs};if(s===1&&d.cp!=null)CPD.cp=d.cp;if(d.v)Object.assign(CPD.v,d.v);if(d.n!=null)CPD.n[s]=d.n}
+function cpSyncDrafts(){const g=G;if(!g?.cp)return;CPD.n=CPD.n||{};CPD.dirty=CPD.dirty||{};CPD.seen=CPD.seen||{};
+ if(CPD._t!==g.tid){CPD._t=g.tid;CPD.wbs={};CPD.cp="";CPD.v={};CPD.n={};CPD.dirty={};CPD.seen={};
+  let bk=null;try{bk=JSON.parse(localStorage.getItem(cpBkKey())||"null")}catch(e){}
+  for(let s=0;s<5;s++){const d=g.cp.dr?.[s];cpApplyDr(s,d);CPD.seen[s]=d?.at||0}
+  if(bk){for(const s of Object.keys(bk.dirty||{}).map(Number)){const d=g.cp.dr?.[s];if(!d||(bk.at||0)>(d.at||0)){
+   if(s===0&&bk.wbs)CPD.wbs={...bk.wbs};if(s===1&&bk.cp!=null)CPD.cp=bk.cp;for(const [q,st] of Object.entries(CPQ_ST))if(st===s&&bk.v?.[q]!=null)CPD.v[q]=bk.v[q];if(bk.n?.[s]!=null)CPD.n[s]=bk.n[s];CPD.dirty[s]=1}}}
+  return}
+ for(let s=0;s<5;s++){const d=g.cp.dr?.[s];if(d&&(d.at||0)>(CPD.seen[s]||0)){CPD.seen[s]=d.at;if(!CPD.dirty[s])cpApplyDr(s,d)}}}
+function cpDraftPayload(s){const v={};for(const [q,st] of Object.entries(CPQ_ST))if(st===s&&CPD.v[q]!=null&&CPD.v[q]!=="")v[q]=String(CPD.v[q]);
+ const d={n:CPD.n?.[s]||""};if(s===0)d.wbs={...CPD.wbs};if(s===1)d.cp=CPD.cp||"";if(Object.keys(v).length)d.v=v;return d}
+function cpDraftH(g){const cp=g.cp,s=cp.st;if(s>4){const miss=[0,1,2,3,4].filter(i=>!cpStgDone(cp,i));return miss.length?`<div class="note" style="font-size:13px;margin-top:10px">ด่านที่ยังไม่เสร็จ: ${miss.map(i=>`<button type="button" class="ghost" data-cpgo="${i}" style="margin:2px">${CPSTG[i]}</button>`).join("")} · กลับไปทำได้ คะแนนนับเมื่อทำเสร็จ</div>`:""}
+ const d=cp.dr?.[s],dirty=CPD.dirty?.[s],done=cpStgDone(cp,s),t=d?.at?new Date(d.at).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"}):"";
+ return`<div class="tbox" id="cpDr" style="margin-top:12px;border-left:4px solid var(--accent2,#C2560F)">
+ <label class="lbl" for="cpNote" style="font-size:13px"><b>📝 กระดาษทดและบันทึกของทีม · ด่าน ${CPSTG[s]}</b></label>
+ <textarea id="cpNote" rows="3" placeholder="จดการคำนวณ ข้อสงสัย หรือคำตอบที่ยังไม่แน่ใจ แล้วกดบันทึกร่าง" style="width:100%;margin-top:4px">${esc(CPD.n?.[s]||"")}</textarea>
+ <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px">
+ <span style="font-size:12.5px" id="cpDrSt">${dirty?`<span class="bdg low">ยังไม่บันทึก</span>`:d?`<span class="bdg ok">ร่างของทีม ${t}${d.by?" · "+esc(d.by):""}</span>`:`<span class="bdg lock">ยังไม่มีร่าง</span>`}</span>
+ <span class="row" style="gap:6px"><button type="button" class="pri" id="bCpDraft"${busy()}>💾 บันทึกร่างด่านนี้</button>${!done?`<button type="button" data-a="cpNext"${busy()}>ข้ามไป ${CPSTG[s+1]} ▶</button>`:""}</span></div>
+ <div class="muted" style="font-size:12px;margin-top:4px">ร่างเก็บคำตอบที่ยังไม่ได้กด “ตอบ” และบันทึกนี้ไว้ให้ทั้งทีม · ระบบสำรองสิ่งที่พิมพ์ไว้ในเครื่องนี้ด้วย</div></div>`}
+(function(){
+ const _rc=renderCpm;
+ renderCpm=function(app){if(G?.cp&&G.cp.st!=null)cpSyncDrafts();_rc.call(this,app);const g=G;if(!g?.cp||g.cp.st==null)return;
+  const ph=app.querySelector(".card.phase");if(ph&&!document.getElementById("cpDr"))ph.insertAdjacentHTML("beforeend",cpDraftH(g));
+  const s=g.cp.st,mark=k=>{CPD.dirty=CPD.dirty||{};if(!CPD.dirty[k]){CPD.dirty[k]=1;const e=$("cpDrSt");if(e&&k===s)e.innerHTML=`<span class="bdg low">ยังไม่บันทึก</span>`}clearTimeout(CPD._bt);CPD._bt=setTimeout(cpBackup,400)};
+  app.querySelectorAll("[data-wb]").forEach(b=>b.addEventListener("click",()=>mark(0),true));
+  app.querySelectorAll("[data-cpc]").forEach(b=>b.addEventListener("click",()=>mark(1),true));
+  app.querySelectorAll("[data-q]").forEach(i=>i.addEventListener("input",()=>mark(CPQ_ST[i.dataset.q]??s)));
+  $("cpNote")&&$("cpNote").addEventListener("input",e=>{CPD.n=CPD.n||{};CPD.n[s]=e.target.value;mark(s)});
+  $("bCpDraft")&&($("bCpDraft").onclick=async()=>{const d=cpDraftPayload(s);await act("cpDraft",{s,d});if(G?.cp?.dr?.[s]){if(CPD.dirty)delete CPD.dirty[s];CPD.seen[s]=G.cp.dr[s].at;cpBackup();toast(`บันทึกร่างด่าน ${CPSTG[s]} แล้ว`);render()}});
+  app.querySelectorAll("[data-cpgo]").forEach(b=>b.onclick=()=>act("cpGo",+b.dataset.cpgo));
+  app.querySelectorAll("#cpDr [data-a]").forEach(b=>b.onclick=()=>act(b.dataset.a))};
+ /* โหมดสอนของอาจารย์: จำขั้นที่ค้างไว้ในเครื่องนี้ */
+ const _st=startTeach;
+ startTeach=function(){let t=null;try{t=JSON.parse(localStorage.getItem("sq.teachTS")||"null")}catch(e){}_st.apply(this,arguments);try{if(t&&t.i>0&&TSTEPS[t.i]){Object.assign(TS,t);toast(`ต่อจากขั้นที่ ${t.i+1} ที่ค้างไว้ · แตะเลข 1 เพื่อเริ่มใหม่`);render()}}catch(e){}};
+ const _rt=renderTeach;
+ renderTeach=function(app){_rt.call(this,app);try{localStorage.setItem("sq.teachTS",JSON.stringify(TS))}catch(e){}};
 })();
 
 try{authInit()}catch(e){console.error(e)}
