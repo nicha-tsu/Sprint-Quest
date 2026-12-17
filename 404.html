@@ -3680,6 +3680,17 @@ function cpDraftH(g){const cp=g.cp,s=cp.st;if(s>4){const miss=[0,1,2,3,4].filter
  renderTeach=function(app){_rt.call(this,app);try{localStorage.setItem("sq.teachTS",JSON.stringify(TS))}catch(e){}};
 })();
 
+/* ===== v21: อาจารย์เปิด "คะแนนเก็บรายบทและ LLO" ของนิสิตแต่ละคนได้ (หน้าเดียวกับที่นิสิตเห็น) =====
+   ทางเข้า: 📊 คะแนน → แตะชื่อนิสิต (แฟ้มสะสมงาน) → ปุ่ม "ดูคะแนนเก็บรายบทและ LLO แบบที่นิสิตเห็น" */
+(function(){
+ /* ป้ายสถานะ "wait" ไม่ให้หมุนเหมือนไอคอนโหลด */
+ try{document.head.insertAdjacentHTML("beforeend",`<style>.bdg.wait{display:inline-block;width:auto;height:auto;border:0;border-radius:999px;animation:none;background:#E6ECF5;color:#17325C}</style>`)}catch(e){}
+ const _rr=rpRender;
+ rpRender=function(X){const r=_rr.apply(this,arguments);try{if(X&&!X.self&&AUTH.teacher){const h=document.querySelector("#sheet .rph");
+  if(h&&!$("rpAct")){h.insertAdjacentHTML("afterend",`<button class="pri" id="rpAct" style="margin:8px 0 4px;width:100%">🧾 ดูคะแนนเก็บรายบทและ LLO แบบที่นิสิตเห็น</button>`);
+   $("rpAct").onclick=()=>openActScores(()=>rpRender(X),X)}}}catch(e){console.error(e)}return r};
+})();
+
 try{authInit()}catch(e){console.error(e)}
 try{const qp=new URLSearchParams(location.search);const dm=qp.get("demo");if(qp.get("teach"))startTeach();else if(dm)startDemo(dm);else render()}catch(e){render()}
 </script>
